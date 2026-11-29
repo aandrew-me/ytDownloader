@@ -121,6 +121,7 @@
 			}
 		},
 		"win": {
+			"icon": "resources/icon.ico",
 			"target": [
 				"nsis",
 				"msi",

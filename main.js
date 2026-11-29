@@ -153,7 +153,7 @@ async function initialize() {
 	createWindow();
 
 	if (process.platform === "win32") {
-		app.setAppUserModelId(app.name);
+		app.setAppUserModelId("io.github.aandrew_me.ytdn");
 	}
 }
 
@@ -170,7 +170,7 @@ function createWindow() {
 		show: isTestEnv ? true : false,
 		skipTaskbar: isTestEnv ? true : false,
 		opacity: isTestEnv ? 0 : 1,
-		icon: path.join(__dirname, "/assets/images/icon.png"),
+		icon: path.join(__dirname, process.platform === "win32" ? "resources/icon.ico" : "assets/images/icon.png"),
 		webPreferences: {
 			nodeIntegration: false,
 			contextIsolation: true,
