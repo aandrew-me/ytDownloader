@@ -4613,9 +4613,41 @@ class YtDownloaderApp {
 			typeof progress?.percent === "number" &&
 			Number.isFinite(progress.percent) &&
 			!Number.isNaN(progress.percent);
+		const previousPercent = Number(fillEl.dataset.lastPercent);
+		const startsNextPhase =
+			hasValidPercent &&
+			previousPercent >= 99 &&
+			progress.percent < previousPercent;
+
+		if (startsNextPhase) {
+			const transition = fillEl.style.transition;
+			fillEl.style.transition = "none";
+			fillEl.style.width = "0%";
+			// Commit the reset before applying this phase's first percentage.
+			void fillEl.offsetWidth;
+			fillEl.style.width = `${progress.percent}%`;
+			fillEl.style.transition = transition;
+			fillEl.dataset.lastPercent = String(progress.percent);
+			if (statusEl) {
+				if (progress?.statusText) {
+					statusEl.textContent = progress.statusText;
+				} else {
+					const percentNum = Math.round(progress.percent);
+					statusEl.textContent = `${i18n.__("downloading") || "Downloading..."} ${percentNum}%`;
+				}
+			}
+			if (speedEl) {
+				speedEl.textContent = progress?.currentSpeed
+					? `${progress.currentSpeed}`
+					: "";
+			}
+			ipcRenderer.send("progress", progress.percent / 100);
+			return;
+		}
 
 		if (hasValidPercent && progress.percent === 100) {
 			fillEl.style.width = "100%";
+			fillEl.dataset.lastPercent = "100";
 			if (speedEl) speedEl.textContent = "";
 			if (statusEl) statusEl.textContent = i18n.__("processing") || "Processing...";
 			ipcRenderer.send("progress", 0);
@@ -4640,6 +4672,7 @@ class YtDownloaderApp {
 
 		if (hasValidPercent) {
 			fillEl.style.width = `${progress.percent}%`;
+			fillEl.dataset.lastPercent = String(progress.percent);
 			ipcRenderer.send("progress", progress.percent / 100);
 		}
 	}
