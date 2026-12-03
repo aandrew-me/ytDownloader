@@ -5215,20 +5215,13 @@ class YtDownloaderApp {
 		const pathPicker = document.getElementById("homePathPicker");
 		const hiddenPanel = $(CONSTANTS.DOM_IDS.HIDDEN_PANEL);
 
-		if (mode === "single") {
-			singleBtn?.classList.add("active");
-			multipleBtn?.classList.remove("active");
-			if (singleSec) singleSec.style.display = "block";
-			if (multipleSec) multipleSec.style.display = "none";
-			if (pathPicker) pathPicker.style.display = "inline-flex";
-		} else {
-			multipleBtn?.classList.add("active");
-			singleBtn?.classList.remove("active");
-			if (singleSec) singleSec.style.display = "none";
-			if (multipleSec) multipleSec.style.display = "block";
-			if (pathPicker) pathPicker.style.display = "inline-flex";
-			if (hiddenPanel) hiddenPanel.style.display = "none";
-		}
+		const isSingle = mode === "single";
+		singleBtn?.classList.toggle("active", isSingle);
+		multipleBtn?.classList.toggle("active", !isSingle);
+		if (singleSec) singleSec.hidden = !isSingle;
+		if (multipleSec) multipleSec.hidden = isSingle;
+		if (pathPicker) pathPicker.style.display = "inline-flex";
+		if (!isSingle && hiddenPanel) hiddenPanel.style.display = "none";
 		this._clearError();
 		const customArgsHome = $("customArgsInputHome");
 		if (customArgsHome) customArgsHome.value = "";
@@ -5246,14 +5239,7 @@ class YtDownloaderApp {
 			autoBtn.classList.toggle("active", Boolean(this.state.isAutoMode));
 		}
 		if (presetBar) {
-			if (
-				this.state.mode === "multiple" ||
-				(this.state.mode === "single" && this.state.isAutoMode)
-			) {
-				presetBar.style.display = "flex";
-			} else {
-				presetBar.style.display = "none";
-			}
+			presetBar.hidden = this.state.mode !== "multiple" && !this.state.isAutoMode;
 		}
 	}
 
@@ -5306,10 +5292,12 @@ class YtDownloaderApp {
 		);
 		const formatSelect = document.getElementById("presetFormatSelect");
 
-		if (type === "video") {
-			videoBtn?.classList.add("active");
-			audioBtn?.classList.remove("active");
-			if (qualityContainer) qualityContainer.style.display = "flex";
+		const isVideo = type === "video";
+		videoBtn?.classList.toggle("active", isVideo);
+		audioBtn?.classList.toggle("active", !isVideo);
+		if (qualityContainer) qualityContainer.hidden = !isVideo;
+
+		if (isVideo) {
 			if (formatSelect) {
 				formatSelect.innerHTML = `
 					<option value="mp4">MP4</option>
@@ -5319,9 +5307,6 @@ class YtDownloaderApp {
 				this.state.batchPreset.format = "mp4";
 			}
 		} else {
-			audioBtn?.classList.add("active");
-			videoBtn?.classList.remove("active");
-			if (qualityContainer) qualityContainer.style.display = "none";
 			if (formatSelect) {
 				formatSelect.innerHTML = `
 					<option value="mp3">MP3</option>

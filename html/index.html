@@ -172,7 +172,7 @@
                 </div>
 
                 <!-- Single Mode Container -->
-                <div id="singleModeSection">
+                <div id="singleModeSection" class="mode-panel mode-panel-vertical">
                     <button id="pasteUrl">
                         <span id="pasteText" data-translate="pasteText">Click to paste video link from clipboard</span>
                         <span class="paste-keys">
@@ -182,7 +182,7 @@
                 </div>
 
                 <!-- Multiple (Batch) Mode Container -->
-                <div id="multipleModeSection" style="display: none;">
+                <div id="multipleModeSection" class="mode-panel mode-panel-vertical" hidden>
                     <div class="batch-input-card">
                         <textarea id="batchUrlsInput" class="batch-textarea" placeholder="Paste video URLs (one per line)..." data-translate-placeholder="addUrlsPlaceholder"></textarea>
                         <div class="batch-input-actions">
@@ -203,7 +203,7 @@
                 </div>
 
                 <!-- Quick Preset Bar (Visible in Multiple mode, or Single mode when Auto is ON) -->
-                <div class="quick-preset-bar" id="quickPresetBar" style="display: none;">
+                <div class="quick-preset-bar mode-panel mode-panel-vertical" id="quickPresetBar" hidden>
                     <div class="preset-item">
                         <div class="preset-toggle-group">
                             <button id="presetVideoBtn" class="preset-toggle-btn active" type="button">
@@ -224,7 +224,7 @@
                         </div>
                     </div>
 
-                    <div class="preset-item" id="presetQualityContainer">
+                    <div class="preset-item mode-panel" id="presetQualityContainer">
                         <span class="preset-label" data-translate="quality">Quality:</span>
                         <select id="presetQualitySelect" class="preset-select">
                             <option value="4320">8K (4320p)</option>
@@ -625,8 +625,9 @@
                     </div>
                 </div>
 
+                <div class="mode-stack playlist-mode-stack">
                 <!-- Batch Playlist Mode Container -->
-                <div id="playlistBatchSection">
+                <div id="playlistBatchSection" class="mode-panel">
                     <button id="pasteLink">
                         <span id="pasteTextPlaylist" data-translate="pastePlaylistLinkTooltip">Click to paste playlist link from clipboard</span>
                         <span class="paste-keys">
@@ -700,8 +701,9 @@
                             </div>
                         </div>
 
+                        <div class="mode-stack">
                         <!-- Video Configuration Box -->
-                        <div id="videoBox" class="playlist-config-box">
+                        <div id="videoBox" class="playlist-config-box mode-panel">
                             <div class="playlist-options-grid">
                                 <div class="playlist-option-card">
                                     <div class="playlist-option-header">
@@ -762,7 +764,7 @@
                         </div>
 
                         <!-- Audio Configuration Box -->
-                        <div id="audioBox" class="playlist-config-box" style="display: none;">
+                        <div id="audioBox" class="playlist-config-box mode-panel" hidden>
                             <div class="playlist-options-grid">
                                 <div class="playlist-option-card">
                                     <div class="playlist-option-header">
@@ -823,6 +825,8 @@
                                     <span data-translate="download">Download</span>
                                 </button>
                             </div>
+                        </div>
+
                         </div>
 
                         <!-- More Options (Advanced Toggle) -->
@@ -944,7 +948,7 @@
                 </div>
 
                 <!-- Selective Playlist Mode Container -->
-                <div id="playlistSelectiveSection" style="display: none;">
+                <div id="playlistSelectiveSection" class="mode-panel" hidden>
                     <div id="selectivePasteWrapper">
                         <button id="pasteLinkSelective">
                             <span id="pasteTextPlaylistSelective" data-translate="pastePlaylistLinkTooltip">Click to paste playlist link from clipboard</span>
@@ -1007,7 +1011,8 @@
                                     <button id="selectiveBulkAudioBtn" class="preset-toggle-btn" type="button" data-translate="audio">Audio</button>
                                 </div>
 
-                                <div id="selectiveBulkVideoOptions" class="selective-bulk-options">
+                                <div class="mode-stack">
+                                <div id="selectiveBulkVideoOptions" class="selective-bulk-options mode-panel">
                                     <select id="selectiveBulkResSelect" class="preset-select">
                                         <option value="best">Best</option>
                                         <option value="4320">8K (4320p)</option>
@@ -1027,7 +1032,7 @@
                                     </select>
                                 </div>
 
-                                <div id="selectiveBulkAudioOptions" class="selective-bulk-options" style="display: none;">
+                                <div id="selectiveBulkAudioOptions" class="selective-bulk-options mode-panel" hidden>
                                     <select id="selectiveBulkAudioExtSelect" class="preset-select">
                                         <option value="mp3" selected>MP3</option>
                                         <option value="m4a">M4A</option>
@@ -1036,6 +1041,8 @@
                                         <option value="flac">FLAC</option>
                                         <option value="alac">ALAC</option>
                                     </select>
+                                </div>
+
                                 </div>
 
                                 <button id="selectiveApplyBulkBtn" class="batch-action-btn secondary-btn compact-btn" type="button" data-translate="apply">Apply</button>
@@ -1071,6 +1078,7 @@
                         <!-- Videos List Container -->
                         <div id="selectiveItemsList" class="selective-items-list"></div>
                     </div>
+                </div>
                 </div>
             </section>
 

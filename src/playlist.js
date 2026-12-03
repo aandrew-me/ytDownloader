@@ -514,17 +514,11 @@ const playlistDownloader = {
 
 	switchPlaylistMode(mode) {
 		this.state.currentMode = mode;
-		if (mode === "batch") {
-			this.ui.playlistModeBatchBtn?.classList.add("active");
-			this.ui.playlistModeSelectiveBtn?.classList.remove("active");
-			if (this.ui.playlistBatchSection) this.ui.playlistBatchSection.style.display = "flex";
-			if (this.ui.playlistSelectiveSection) this.ui.playlistSelectiveSection.style.display = "none";
-		} else {
-			this.ui.playlistModeSelectiveBtn?.classList.add("active");
-			this.ui.playlistModeBatchBtn?.classList.remove("active");
-			if (this.ui.playlistBatchSection) this.ui.playlistBatchSection.style.display = "none";
-			if (this.ui.playlistSelectiveSection) this.ui.playlistSelectiveSection.style.display = "flex";
-		}
+		const isBatch = mode === "batch";
+		this.ui.playlistModeBatchBtn?.classList.toggle("active", isBatch);
+		this.ui.playlistModeSelectiveBtn?.classList.toggle("active", !isBatch);
+		if (this.ui.playlistBatchSection) this.ui.playlistBatchSection.hidden = !isBatch;
+		if (this.ui.playlistSelectiveSection) this.ui.playlistSelectiveSection.hidden = isBatch;
 		this._updateEmptyStateUI();
 	},
 
@@ -858,17 +852,11 @@ const playlistDownloader = {
 
 	setBulkType(type) {
 		this.selectiveState.bulkPreset.type = type;
-		if (type === "video") {
-			this.ui.selectiveBulkVideoBtn?.classList.add("active");
-			this.ui.selectiveBulkAudioBtn?.classList.remove("active");
-			if (this.ui.selectiveBulkVideoOptions) this.ui.selectiveBulkVideoOptions.style.display = "flex";
-			if (this.ui.selectiveBulkAudioOptions) this.ui.selectiveBulkAudioOptions.style.display = "none";
-		} else {
-			this.ui.selectiveBulkAudioBtn?.classList.add("active");
-			this.ui.selectiveBulkVideoBtn?.classList.remove("active");
-			if (this.ui.selectiveBulkVideoOptions) this.ui.selectiveBulkVideoOptions.style.display = "none";
-			if (this.ui.selectiveBulkAudioOptions) this.ui.selectiveBulkAudioOptions.style.display = "flex";
-		}
+		const isVideo = type === "video";
+		this.ui.selectiveBulkVideoBtn?.classList.toggle("active", isVideo);
+		this.ui.selectiveBulkAudioBtn?.classList.toggle("active", !isVideo);
+		if (this.ui.selectiveBulkVideoOptions) this.ui.selectiveBulkVideoOptions.hidden = !isVideo;
+		if (this.ui.selectiveBulkAudioOptions) this.ui.selectiveBulkAudioOptions.hidden = isVideo;
 	},
 
 	applyBulkSettings() {
@@ -1857,24 +1845,8 @@ const playlistDownloader = {
 		const isVideo = type === "video";
 		this.ui.videoToggle?.classList.toggle("active", isVideo);
 		this.ui.audioToggle?.classList.toggle("active", !isVideo);
-		if (this.ui.videoToggle) {
-			this.ui.videoToggle.style.backgroundColor = isVideo
-				? "var(--box-toggleOn)"
-				: "var(--box-toggle)";
-		}
-		if (this.ui.audioToggle) {
-			this.ui.audioToggle.style.backgroundColor = isVideo
-				? "var(--box-toggle)"
-				: "var(--box-toggleOn)";
-		}
-		if (this.ui.videoBox) {
-			this.ui.videoBox.style.display = isVideo ? "block" : "none";
-			if (isVideo) this.ui.videoBox.classList.add("fade-in");
-		}
-		if (this.ui.audioBox) {
-			this.ui.audioBox.style.display = isVideo ? "none" : "block";
-			if (!isVideo) this.ui.audioBox.classList.add("fade-in");
-		}
+		if (this.ui.videoBox) this.ui.videoBox.hidden = !isVideo;
+		if (this.ui.audioBox) this.ui.audioBox.hidden = isVideo;
 	},
 
 	updateVideoTypeVisibility() {
