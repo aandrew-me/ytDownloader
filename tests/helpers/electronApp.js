@@ -93,6 +93,7 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 		window.__mockMetadata = meta;
 
 		const disableAnimStyle = document.createElement("style");
+		disableAnimStyle.id = "test-disable-animations";
 		disableAnimStyle.textContent = `*, *::before, *::after {
 			animation-duration: 0s !important;
 			animation-delay: 0s !important;
