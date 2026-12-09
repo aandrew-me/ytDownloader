@@ -50,7 +50,7 @@
 	--border: none;
 }
 
-:root[theme="frappe"] {
+:root {
 	--background: #232634;
 	--text: #e2e8ff;
 	--box-main: #303446;

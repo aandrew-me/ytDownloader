@@ -2,9 +2,8 @@ const { test, expect } = require("@playwright/test");
 const { launchApp } = require("./helpers/electronApp");
 
 test("sidebar clips labels as it closes and reveals them as it opens", async () => {
-	const { app, page } = await launchApp();
+	const { app, page } = await launchApp({ sidebarCollapsed: "false" });
 	try {
-		await page.evaluate(() => window.toggleSidebar(false));
 		const { expanded, closing, collapsed, opening } = await page.evaluate(() => {
 			const sidebar = document.querySelector("#sidebar");
 			sidebar.style.setProperty("transition-duration", "0.3s", "important");
@@ -39,6 +38,7 @@ test("sidebar clips labels as it closes and reveals them as it opens", async () 
 			return { expanded, closing, collapsed, opening };
 		});
 
+		expect(expanded.width).toBe(280);
 		expect(collapsed.width).toBe(68);
 		expect(collapsed.labelWidth).toBe(0);
 		for (const frame of [closing, opening]) {

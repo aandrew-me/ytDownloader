@@ -1,11 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" theme="frappe" class="sidebar-collapsed">
 
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ytDownloader</title>
+
+    <script>
+        try {
+            const root = document.documentElement;
+            root.setAttribute("theme", localStorage.getItem("theme") || "frappe");
+            root.classList.toggle("sidebar-collapsed", localStorage.getItem("sidebarCollapsed") !== "false");
+        } catch (_) {}
+    </script>
 
     <script src="../assets/slimselect.js" defer></script>
     <link href="../assets/slimselect.css" rel="stylesheet">
@@ -66,7 +74,7 @@
 
     <div class="app-layout">
         <!-- Persistent Modern Sidebar Navigation -->
-        <aside id="sidebar" class="sidebar collapsed">
+        <aside id="sidebar" class="sidebar">
             <div class="sidebar-brand">
                 <div class="sidebar-brand-left">
                     <img src="../assets/images/icon.png" class="sidebar-brand-icon" alt="Logo">
@@ -145,7 +153,7 @@
         </aside>
 
         <!-- Main View Panels Wrapper -->
-        <main class="main-content-wrapper sidebar-collapsed">
+        <main class="main-content-wrapper">
 
             <!-- View 1: Homepage Downloader -->
             <section id="view-home" class="page-view active">
