@@ -780,25 +780,8 @@ class YtDownloaderApp {
 	 * Waits for the i18n module to load and then translates the static page content.
 	 */
 	async _initializeTranslations() {
-		if (window.i18n && window.i18n.translations) {
-			window.i18n.translatePage();
-			return;
-		}
-		return new Promise((resolve) => {
-			const handler = () => {
-				if (window.i18n) window.i18n.translatePage();
-				resolve();
-			};
-			document.addEventListener("translations-loaded", handler, {
-				once: true,
-			});
-			setTimeout(() => {
-				if (window.i18n && window.i18n.translatePage) {
-					window.i18n.translatePage();
-				}
-				resolve();
-			}, 100);
-		});
+		await window.i18nReady;
+		window.i18n?.translatePage();
 	}
 
 	/**

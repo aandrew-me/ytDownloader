@@ -4,21 +4,22 @@ const os = require("os");
 const fs = require("fs");
 const originalFs = require("original-fs");
 const { exec, execSync, spawn, spawnSync, execFileSync } = require("child_process");
-const https = require("https");
-const http = require("http");
 const crypto = require("crypto");
-const si = require("systeminformation");
-const { default: YTDlpWrap } = require("yt-dlp-wrap-plus");
+let YTDlpWrap;
 
-// Fix unhandled request-level network error (e.g. getaddrinfo ENOTFOUND), follow redirects, and ensure User-Agent header in yt-dlp-wrap-plus
-if (YTDlpWrap && typeof YTDlpWrap.createGetMessage === "function") {
+function getYTDlpWrap() {
+	if (YTDlpWrap) return YTDlpWrap;
+	YTDlpWrap = require("yt-dlp-wrap-plus").default;
+	if (typeof YTDlpWrap.createGetMessage !== "function") return YTDlpWrap;
+
+	// Forward request errors, follow redirects, and send a User-Agent when downloading yt-dlp.
 	const fetchWithRedirects = (url, redirectCount = 0) => {
 		if (redirectCount > 10) {
 			return Promise.reject(new Error("Too many redirects"));
 		}
 		return new Promise((resolve, reject) => {
 			try {
-				const client = url.startsWith("https") ? https : http;
+				const client = url.startsWith("https") ? require("https") : require("http");
 				const options = {
 					headers: {
 						"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 ytDownloader",
@@ -56,6 +57,7 @@ if (YTDlpWrap && typeof YTDlpWrap.createGetMessage === "function") {
 	YTDlpWrap.createGetMessage = function (url) {
 		return fetchWithRedirects(url, 0);
 	};
+	return YTDlpWrap;
 }
 const isTest = process.env.NODE_ENV === "test" || process.env.YTDOWNLOADER_TEST === "true" || (process.argv && process.argv.includes("--is-test"));
 
@@ -120,11 +122,18 @@ function prepareYTDlpOptions(options, cancellationSignal) {
 }
 
 function createYTDlpWrapInstance(binaryPath) {
-	const instance = new YTDlpWrap(binaryPath);
+	let instance;
+	const getInstance = () => {
+		if (!instance) {
+			const Wrapper = getYTDlpWrap();
+			instance = new Wrapper(binaryPath);
+		}
+		return instance;
+	};
 	return {
 		exec: (args = [], options = {}, cancellationSignal) => {
 			const { localOpts, realSignal } = prepareYTDlpOptions(options, cancellationSignal);
-			const proc = instance.exec(args, localOpts, realSignal);
+			const proc = getInstance().exec(args, localOpts, realSignal);
 			const spawnargs =
 				proc.ytDlpProcess && proc.ytDlpProcess.spawnargs
 					? [...proc.ytDlpProcess.spawnargs]
@@ -190,13 +199,13 @@ function createYTDlpWrapInstance(binaryPath) {
 		},
 		execPromise: (args = [], options = {}, cancellationSignal) => {
 			const { localOpts, realSignal } = prepareYTDlpOptions(options, cancellationSignal);
-			return instance.execPromise(args, localOpts, realSignal);
+			return getInstance().execPromise(args, localOpts, realSignal);
 		},
 		getExtractorTitles: () => {
-			return instance.getExtractorTitles();
+			return getInstance().getExtractorTitles();
 		},
 		version: () => {
-			return instance.version();
+			return getInstance().version();
 		},
 	};
 }
@@ -204,7 +213,7 @@ function createYTDlpWrapInstance(binaryPath) {
 const YTDlpWrapBridge = {
 	new: (binaryPath) => createYTDlpWrapInstance(binaryPath),
 	downloadFromGithub: (filePath, version, platform, callback, build) =>
-		YTDlpWrap.downloadFromGithub(
+		getYTDlpWrap().downloadFromGithub(
 			filePath,
 			version,
 			platform,
@@ -430,7 +439,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	execSync: (command, options) => execSync(command, { encoding: "utf-8", ...options }),
 	execFileSync: (file, args, options) => execFileSync(file, args, { encoding: "utf-8", ...options }),
 	si: {
-		graphics: () => si.graphics(),
+		graphics: () => require("systeminformation").graphics(),
 	},
 	crypto: {
 		randomUUID: () => crypto.randomUUID(),
