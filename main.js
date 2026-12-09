@@ -37,6 +37,7 @@ if (isTestEnv) {
 
 const USER_DATA_PATH = app.getPath("userData");
 const CONFIG_FILE_PATH = path.join(USER_DATA_PATH, "ytdownloader.json");
+const BACKGROUND_COLOR = /^#[\da-f]{6}$/i;
 
 const mainLogs = [];
 const origMainConsole = { log: console.log, warn: console.warn, error: console.error };
@@ -155,6 +156,9 @@ async function initialize() {
 
 function createWindow() {
 	const bounds = appState.config.bounds || {};
+	const backgroundColor = appState.config.backgroundColor;
+	const restoreMaximized = !isTestEnv && appState.config.isMaximized;
+	const maximizeBeforeLoad = restoreMaximized && process.platform === "win32";
 
 	appState.mainWindow = new BrowserWindow({
 		...bounds,
@@ -163,9 +167,12 @@ function createWindow() {
 		minWidth: 680,
 		minHeight: 500,
 		autoHideMenuBar: true,
+		backgroundColor: typeof backgroundColor === "string" && BACKGROUND_COLOR.test(backgroundColor)
+			? backgroundColor
+			: "#232634",
 		show: isTestEnv ? true : false,
 		skipTaskbar: isTestEnv ? true : false,
-		opacity: isTestEnv ? 0 : 1,
+		opacity: isTestEnv || maximizeBeforeLoad ? 0 : 1,
 		icon: path.join(__dirname, process.platform === "win32" ? "resources/icon.ico" : "assets/images/icon.png"),
 		webPreferences: {
 			nodeIntegration: false,
@@ -177,16 +184,20 @@ function createWindow() {
 		},
 	});
 
-	appState.mainWindow.loadFile("html/index.html");
-
 	appState.mainWindow.once("ready-to-show", () => {
-		if (!isTestEnv) {
-			appState.mainWindow.show();
-			if (appState.config.isMaximized) {
-				appState.mainWindow.maximize();
-			}
+		if (isTestEnv) return;
+		if (maximizeBeforeLoad) {
+			appState.mainWindow.setOpacity(1);
+			appState.mainWindow.focus();
+			return;
 		}
+		if (restoreMaximized) appState.mainWindow.maximize();
+		appState.mainWindow.show();
 	});
+
+	// On Windows, maximize() shows the window. Keep it transparent while the page lays out at full size.
+	if (maximizeBeforeLoad) appState.mainWindow.maximize();
+	appState.mainWindow.loadFile("html/index.html");
 
 	const saveBounds = () => {
 		if (!isTestEnv && appState.mainWindow && !appState.mainWindow.isMaximized()) {
@@ -364,6 +375,14 @@ function configureAutoUpdaterChannel(channel = "stable") {
 
 function registerIpcHandlers() {
 	let automaticUpdateTimer;
+
+	ipcMain.on("set-window-background", (event, color) => {
+		const win = appState.mainWindow;
+		if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
+		if (typeof color !== "string" || !BACKGROUND_COLOR.test(color)) return;
+		appState.config.backgroundColor = color;
+		win.setBackgroundColor(color);
+	});
 
 	ipcMain.handle("get-main-logs", () => mainLogs);
 	ipcMain.on("autoUpdate", (_event, status) => {

@@ -116,9 +116,6 @@ function initPreferencesUI() {
 	}
 }
 
-const storageTheme = localStorage.getItem("theme") || "frappe";
-document.documentElement.setAttribute("theme", storageTheme);
-
 // Handle Layout Direction
 function updateDirectionality() {
 	let isRtl = localStorage.getItem("rightToLeft");

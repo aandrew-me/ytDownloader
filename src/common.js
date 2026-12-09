@@ -51,37 +51,20 @@ if (window.electronAPI?.ipcRenderer) {
 }
 
 export function toggleSidebar(collapse) {
-	const sidebar = getId("sidebar");
-	const mainContent = document.querySelector(".main-content-wrapper");
-
-	const isCurrentlyCollapsed = sidebar?.classList.contains("collapsed");
-	const shouldCollapse = collapse !== undefined ? collapse : !isCurrentlyCollapsed;
-
-	if (shouldCollapse) {
-		sidebar?.classList.add("collapsed");
-		mainContent?.classList.add("sidebar-collapsed");
-		localStorage.setItem("sidebarCollapsed", "true");
-	} else {
-		sidebar?.classList.remove("collapsed");
-		mainContent?.classList.remove("sidebar-collapsed");
-		localStorage.setItem("sidebarCollapsed", "false");
-	}
+	const classes = document.documentElement.classList;
+	const shouldCollapse = collapse ?? !classes.contains("sidebar-collapsed");
+	classes.toggle("sidebar-collapsed", shouldCollapse);
+	localStorage.setItem("sidebarCollapsed", String(shouldCollapse));
 }
 window.toggleSidebar = toggleSidebar;
 
 document.addEventListener("DOMContentLoaded", () => {
 	getId("sidebarCollapseBtn")?.addEventListener("click", () => toggleSidebar());
 	document.querySelector(".sidebar-brand-left")?.addEventListener("click", () => {
-		if (getId("sidebar")?.classList.contains("collapsed")) {
+		if (document.documentElement.classList.contains("sidebar-collapsed")) {
 			toggleSidebar(false);
 		}
 	});
-
-	if (localStorage.getItem("sidebarCollapsed") === "false") {
-		toggleSidebar(false);
-	} else {
-		toggleSidebar(true);
-	}
 
 	document.querySelectorAll(".nav-item").forEach((btn) => {
 		btn.addEventListener("click", (e) => {
@@ -120,6 +103,11 @@ getId("menuIcon")?.addEventListener("click", () => {
 	}
 });
 
+function syncWindowBackground() {
+	const color = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
+	window.electronAPI.ipcRenderer.send("set-window-background", color);
+}
+
 getId("themeToggle")?.addEventListener("change", () => {
 	const val = getId("themeToggle").value;
 	localStorage.setItem("theme", val);
@@ -127,11 +115,13 @@ getId("themeToggle")?.addEventListener("change", () => {
 	const x = window.innerWidth;
 	const y = 0;
 	const maxRadius = Math.hypot(window.innerWidth, window.innerHeight);
+	const applyTheme = () => {
+		document.documentElement.setAttribute("theme", val);
+		syncWindowBackground();
+	};
 
 	if (document.startViewTransition) {
-		const transition = document.startViewTransition(() => {
-			document.documentElement.setAttribute("theme", val);
-		});
+		const transition = document.startViewTransition(applyTheme);
 
 		transition.ready.then(() => {
 			document.documentElement.animate(
@@ -149,17 +139,16 @@ getId("themeToggle")?.addEventListener("change", () => {
 			);
 		});
 	} else {
-		document.documentElement.setAttribute("theme", val);
+		applyTheme();
 	}
 });
 
 function initTheme() {
-	const storageTheme = localStorage.getItem("theme") || "frappe";
-	document.documentElement.setAttribute("theme", storageTheme);
 	const themeToggleEl = getId("themeToggle");
 	if (themeToggleEl) {
-		themeToggleEl.value = storageTheme;
+		themeToggleEl.value = document.documentElement.getAttribute("theme");
 	}
+	syncWindowBackground();
 }
 
 export function applyZoom(zoom) {
