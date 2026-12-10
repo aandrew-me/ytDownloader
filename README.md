@@ -1,3 +1,5 @@
+> Check out [YTDownloader RS](https://github.com/aandrew-me/ytdownloader_rs). It is a native port of ytDownloader, designed for faster startup, lower RAM usage, and a smaller disk footprint.
+
 <img src="https://github-production-user-asset-6210df.s3.amazonaws.com/66430340/238887646-33b4cba9-3c45-4042-83d1-b79e94a3a769.png" style="width:80px;">
 
 # ytDownloader
@@ -27,21 +29,15 @@ A modern GUI video and audio downloader supporting [hundreds of sites](https://g
 
 ## Features 🚀
 
-✅ Supports hundreds of sites including Youtube, Facebook, Instagram, Tiktok, Twitter and so on.
-
-✅ Multiple themes
-
-✅ Video Compressor with Hardware Acceleration
-
-✅ Advanced options like Range Selection, Subtitles
-
-✅ Download playlists
-
-✅ Available on Linux, Windows & macOS
-
-✅ Fast download speeds
-
-✅ And of-course no trackers or ads
+- **Video and audio downloads** from hundreds of sites, including YouTube, Facebook, Instagram, TikTok, and X/Twitter.
+- **Format and quality selection** with codec preferences, audio extraction, and a compatibility mode for widely supported formats.
+- **Batch and playlist downloads** - paste multiple links, download a playlist range, or select individual playlist items.
+- **In-app YouTube search** to find videos without opening a browser.
+- **Time ranges, chapter downloads, and subtitles**, including downloading subtitles separately.
+- **Batch media compression** with hardware acceleration, quality presets, target file sizes or size percentages, and audio extraction from video.
+- **Custom filenames, thumbnail embedding, and additional yt-dlp arguments** for more control over downloads.
+- **System or custom proxies**, browser cookies, and Netscape cookie imports.
+- **Available on Windows, macOS, and Linux**, with no ads or trackers.
 
 ## Screenshots
 <img width="3840" height="2880" alt="screenshot-studio-1796304208788" src="https://github.com/user-attachments/assets/1a8fb163-0736-4dd5-8788-30ebd33cf4c5" />
