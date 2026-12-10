@@ -102,7 +102,7 @@
 				"zip",
 				"deb"
 			],
-			"category": "Utility",
+			"category": "AudioVideo",
 			"artifactName": "${productName}_Linux.${ext}"
 		},
 		"snapcraft": {
