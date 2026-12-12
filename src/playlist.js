@@ -3,7 +3,6 @@ import { getId, formatTime, escapeHtml, buildCodecFilter, isAutoScrollEnabled, s
 const {
 	clipboard,
 	ipcRenderer,
-	YTDlpWrap,
 	path,
 	os,
 	fs,
@@ -187,6 +186,8 @@ const playlistDownloader = {
 			setup();
 		}
 
+		window.addEventListener("ytdownloader-binaries-changed", () => this.syncBinaries());
+
 		// Load translations when ready
 		document.addEventListener("translations-loaded", () => {
 			if (window.i18n && window.i18n.translatePage) {
@@ -195,30 +196,21 @@ const playlistDownloader = {
 		});
 	},
 
+	syncBinaries() {
+		const mock = window.electronAPI?.isTest ? window.__mockYtDlp : null;
+		const active = window.AppBinaries;
+		this.state.ytDlpPath = mock ? "mock-ytdlp" : active?.ytDlpPath || "";
+		this.state.ytDlpWrap = mock || active?.ytDlp || null;
+		this.state.ffmpegPath = mock ? "ffmpeg" : active?.ffmpegPath || "";
+		this.state.jsRuntimePath = mock ? "" : active?.jsRuntimePath || "";
+	},
+
 	loadInitialConfig() {
 		if (!this.ui.videoQualitySelect || !this.ui.videoQualitySelect.options) {
 			this.initUI();
 		}
 
-		const isTestMode = Boolean(window.electronAPI && window.electronAPI.isTest);
-		const mockYtDlp = isTestMode ? window.__mockYtDlp : null;
-
-		if (mockYtDlp) {
-			this.state.ytDlpPath = "mock-ytdlp";
-			this.state.ytDlpWrap = mockYtDlp;
-			this.state.ffmpegPath = "ffmpeg";
-			this.state.jsRuntimePath = "";
-		} else if (window.AppBinaries) {
-			this.state.ytDlpPath = window.AppBinaries.ytDlpPath;
-			this.state.ytDlpWrap = window.AppBinaries.ytDlp;
-			this.state.ffmpegPath = window.AppBinaries.ffmpegPath;
-			this.state.jsRuntimePath = window.AppBinaries.jsRuntimePath;
-		} else {
-			this.state.ytDlpPath = localStorage.getItem("ytdlp") || "";
-			this.state.ytDlpWrap = this.state.ytDlpPath ? YTDlpWrap.new(this.state.ytDlpPath) : null;
-			this.state.ffmpegPath = "";
-			this.state.jsRuntimePath = "";
-		}
+		this.syncBinaries();
 
 		const defaultDownloadsDir = path.join(os.homedir(), "Downloads");
 		let preferredDir =
@@ -895,6 +887,10 @@ const playlistDownloader = {
 	},
 
 	async startSelectiveDownloads() {
+		if (!this.state.ytDlpWrap) {
+			this.handleSelectiveError("yt-dlp binary not configured");
+			return;
+		}
 		const selectedEntries = this.selectiveState.entries.filter((e) => e.selected);
 		if (selectedEntries.length === 0) {
 			alert(window.i18n ? window.i18n.__("noVideosSelected") : "No videos selected");
@@ -1144,6 +1140,10 @@ const playlistDownloader = {
 
 	async startDownload(type) {
 		if (this.state.isDownloading) return;
+		if (!this.state.ytDlpWrap) {
+			this.showError("yt-dlp binary not configured");
+			return;
+		}
 
 		try {
 			this.state.url = this.validateUrl(this.state.url);

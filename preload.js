@@ -3,7 +3,7 @@ const path = require("path");
 const os = require("os");
 const fs = require("fs");
 const originalFs = require("original-fs");
-const { exec, execSync, spawn, spawnSync, execFileSync } = require("child_process");
+const { exec, execFile, execSync, spawn, spawnSync, execFileSync } = require("child_process");
 const crypto = require("crypto");
 let YTDlpWrap;
 
@@ -437,6 +437,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	spawnSync: (command, args, options) => spawnSync(command, args, options),
 	exec: (command, options, callback) => exec(command, options, callback),
 	execSync: (command, options) => execSync(command, { encoding: "utf-8", ...options }),
+	execFile: (file, args, options, callback) => execFile(file, args, options, callback),
 	execFileSync: (file, args, options) => execFileSync(file, args, { encoding: "utf-8", ...options }),
 	si: {
 		graphics: () => require("systeminformation").graphics(),

@@ -1,4 +1,5 @@
 import { getId, showPopup, escapeHtml } from "./utils.js";
+import { CUSTOM_YTDLP_PATH_KEY, getYtDlpSource, getYtDlpChannel, resolveYtDlpSelection } from "./ytdlp-source.js";
 
 const {
 	ipcRenderer,
@@ -10,6 +11,9 @@ const {
 	homedir,
 	platform,
 	exec,
+	execFile,
+	execFileSync,
+	existsSync,
 	env,
 	__dirname,
 	windowsStore,
@@ -137,30 +141,6 @@ function updateDirectionality() {
 function initPreferences() {
 	updateDirectionality();
 
-	// Check yt-dlp version
-	const ytdlpPath = localStorage.getItem("ytdlp");
-	if (ytdlpPath) {
-		exec(`"${ytdlpPath}" --version`, (error, stdout, _stderr) => {
-			if (!error) {
-				const version = stdout.trim();
-				if (getId("ytDlpVersion")) getId("ytDlpVersion").textContent = version;
-				if (getId("ytDlpPath")) getId("ytDlpPath").textContent = ytdlpPath;
-			}
-		});
-	} else if (platform) {
-		const cmd = platform() === "win32" ? "where yt-dlp" : "which yt-dlp";
-		exec(cmd, (err, stdout) => {
-			if (!err && stdout) {
-				const systemPath = stdout.trim().split("\n")[0];
-				exec(`"${systemPath}" --version`, (error, out) => {
-					if (!error) {
-						if (getId("ytDlpVersion")) getId("ytDlpVersion").textContent = out.trim();
-						if (getId("ytDlpPath")) getId("ytDlpPath").textContent = systemPath;
-					}
-				});
-			}
-		});
-	}
 
 	let downloadPath =
 		localStorage.getItem("downloadPath") || (homedir ? join(homedir(), "Downloads") : "");
@@ -1231,43 +1211,65 @@ let refreshDependenciesLabels = () => {};
 let refreshSystemProxyDisplay = () => {};
 
 function initDependenciesTab() {
+	if (depsTabInitialized) {
+		refreshDependenciesLabels();
+		return;
+	}
+	depsTabInitialized = true;
+
 	const depYtdlpSource = getId("depYtdlpSource");
 	const depYtdlpChannel = getId("depYtdlpChannel");
 	const depYtdlpChannelBox = getId("depYtdlpChannelBox");
 	const depFfmpegSource = getId("depFfmpegSource");
 
-	const rawYtdlpSource = localStorage.getItem("ytdlpSource") || "bundled";
-	const currentYtdlpSource = rawYtdlpSource === "system" ? "system" : "bundled";
-	const currentYtdlpChannel = localStorage.getItem("ytdlpChannel") || (["nightly", "stable", "master"].includes(rawYtdlpSource) ? rawYtdlpSource : "nightly");
+	const customBox = getId("depYtdlpCustomBox");
+	const sourceStatus = getId("depYtdlpSourceStatus");
+	const overridePath = env?.YTDOWNLOADER_YTDLP_PATH;
+	const rawYtdlpSource = localStorage.getItem("ytdlpSource");
+	const currentYtdlpSource = getYtDlpSource(rawYtdlpSource, platform());
+	const currentYtdlpChannel = getYtDlpChannel(localStorage.getItem("ytdlpChannel"), rawYtdlpSource);
 	const currentFfmpegSource = localStorage.getItem("ffmpegSource") || "bundled";
+	const isTestMode = window.electronAPI?.isTest;
+	const translate = (key, fallback) => window.i18n?.__(key) || fallback;
+	const notFoundText = () => translate("notFound", "Not found");
+	const bundledText = () => translate("bundled", "Bundled");
+	let versionRequest = 0;
 
-	if (depYtdlpSource) {
-		depYtdlpSource.value = currentYtdlpSource;
-	}
-	if (depYtdlpChannel) {
-		depYtdlpChannel.value = currentYtdlpChannel;
-	}
-	if (depYtdlpChannelBox) {
-		depYtdlpChannelBox.style.display = currentYtdlpSource === "bundled" ? "block" : "none";
-	}
-	if (depFfmpegSource) {
-		depFfmpegSource.value = currentFfmpegSource;
+	function syncYtdlpSource(source) {
+		if (depYtdlpSource) {
+			depYtdlpSource.value = source;
+			depYtdlpSource.disabled = Boolean(overridePath);
+			syncSegmentedUI("depYtdlpSegmented", depYtdlpSource);
+		}
+		if (depYtdlpChannelBox) depYtdlpChannelBox.style.display = source === "bundled" && !overridePath ? "block" : "none";
+		if (customBox) customBox.hidden = source !== "custom" || Boolean(overridePath);
+		if (sourceStatus) {
+			sourceStatus.textContent = overridePath
+				? translate("ytdlpEnvOverride", "Active override: YTDOWNLOADER_YTDLP_PATH (updated manually).")
+				: source === "custom"
+					? translate("ytdlpManualUpdates", "Update this executable manually.")
+					: source === "system"
+						? translate("ytdlpSystemUpdates", "Update using your system package manager.")
+						: "";
+		}
 	}
 
-	const notFoundText = () => (window.i18n ? window.i18n.__("notFound") : "Not found");
-	const bundledText = () => (window.i18n ? window.i18n.__("bundled") : "Bundled");
-	const isTestMode = window.electronAPI && window.electronAPI.isTest;
+	if (depYtdlpChannel) depYtdlpChannel.value = currentYtdlpChannel;
+	if (depFfmpegSource) depFfmpegSource.value = currentFfmpegSource;
+	syncYtdlpSource(currentYtdlpSource);
 
 	function checkYtdlp() {
-		const source = depYtdlpSource ? depYtdlpSource.value : currentYtdlpSource;
-		const channel = depYtdlpChannel ? depYtdlpChannel.value : currentYtdlpChannel;
-
+		const source = depYtdlpSource?.value || currentYtdlpSource;
+		const channel = depYtdlpChannel?.value || currentYtdlpChannel;
+		const request = ++versionRequest;
+		const active = window.AppBinaries;
 		const versionEl = getId("depYtdlpVersion");
 		const pathEl = getId("depYtdlpPath");
 		const legacyVerEl = getId("ytDlpVersion");
 		const legacyPathEl = getId("ytDlpPath");
 
 		const setUI = (versionText, pathText, isError = false) => {
+			if (request !== versionRequest) return;
 			if (versionEl) {
 				versionEl.textContent = versionText;
 				versionEl.style.color = isError ? "var(--red, #ff5555)" : "";
@@ -1276,51 +1278,21 @@ function initDependenciesTab() {
 			if (legacyVerEl) legacyVerEl.textContent = versionText;
 			if (legacyPathEl) legacyPathEl.textContent = pathText;
 		};
-
 		if (isTestMode) {
-			setUI(source === "system" ? "2024.12.13 (system)" : `2024.12.13 (${channel})`, "mock-ytdlp", false);
+			setUI(source === "system" ? "2024.12.13 (system)" : `2024.12.13 (${channel})`, "mock-ytdlp");
 			return;
 		}
 
-		if (source === "system") {
-			if (!exec || !platform) {
-				setUI(notFoundText(), "", true);
-				return;
-			}
-			const cmd = platform() === "win32" ? "where yt-dlp" : "which yt-dlp";
-			exec(cmd, (err, stdout) => {
-				if (err || !stdout || !stdout.trim()) {
-					setUI(notFoundText(), notFoundText(), true);
-				} else {
-					const sysPath = stdout.trim().split(/\r?\n/)[0].trim();
-					exec(`"${sysPath}" --version`, (verErr, verOut) => {
-						if (verErr || !verOut) {
-							setUI(notFoundText(), sysPath, true);
-						} else {
-							setUI(verOut.trim(), sysPath, false);
-						}
-					});
-				}
-			});
-		} else {
-			const savedPath = localStorage.getItem("ytdlp");
-			let targetPath = savedPath;
-			if (!targetPath && homedir) {
-				const exeName = platform && platform() === "win32" ? "ytdlp.exe" : "ytdlp";
-				targetPath = join(homedir(), ".ytDownloader", exeName);
-			}
-			if (targetPath && fs && fs.existsSync && fs.existsSync(targetPath)) {
-				exec(`"${targetPath}" --version`, (err, stdout) => {
-					if (!err && stdout) {
-						setUI(`${stdout.trim()} (${channel})`, targetPath, false);
-					} else {
-						setUI(`${bundledText()} (${channel})`, targetPath, false);
-					}
-				});
-			} else {
-				setUI(`${bundledText()} (${channel})`, targetPath || "", false);
-			}
+		const path = active?.ytDlpPath;
+		if (!path) {
+			setUI(notFoundText(), "", true);
+			return;
 		}
+		setUI(translate("checking", "Checking..."), path);
+		execFile(path, ["--version"], { timeout: 3500, windowsHide: true }, (err, output) => {
+			if (err || !output?.trim()) setUI(notFoundText(), path, true);
+			else setUI(output.trim(), path);
+		});
 	}
 
 	function checkFfmpegAndFfprobe() {
@@ -1454,44 +1426,6 @@ function initDependenciesTab() {
 		}
 	}
 
-	function switchYtdlpChannel(channelVal) {
-		if (isTestMode) {
-			checkYtdlp();
-			return;
-		}
-
-		const versionEl = getId("depYtdlpVersion");
-		if (versionEl) versionEl.textContent = `Installing (${channelVal})...`;
-
-		let targetPath = localStorage.getItem("ytdlp");
-		if (!targetPath && homedir) {
-			const exeName = platform && platform() === "win32" ? "ytdlp.exe" : "ytdlp";
-			targetPath = join(homedir(), ".ytDownloader", exeName);
-		}
-
-		if (window.electronAPI && window.electronAPI.YTDlpWrap && typeof window.electronAPI.YTDlpWrap.downloadFromGithub === "function") {
-			window.electronAPI.YTDlpWrap.downloadFromGithub(
-				targetPath,
-				undefined,
-				undefined,
-				(progress) => {
-					if (versionEl) {
-						versionEl.textContent = `Downloading (${channelVal}): ${(progress * 100).toFixed(0)}%`;
-					}
-				},
-				channelVal
-			).then(() => {
-				localStorage.setItem("ytdlp", targetPath);
-				checkYtdlp();
-				window.dispatchEvent(new CustomEvent("ytdownloader-reload-binaries"));
-			}).catch((err) => {
-				console.error("Failed to download yt-dlp for channel:", channelVal, err);
-				checkYtdlp();
-			});
-		} else {
-			checkYtdlp();
-		}
-	}
 
 	refreshDependenciesLabels = () => {
 		checkYtdlp();
@@ -1499,50 +1433,72 @@ function initDependenciesTab() {
 		checkJsRuntime();
 	};
 
-	if (depsTabInitialized) {
-		refreshDependenciesLabels();
-		return;
-	}
-	depsTabInitialized = true;
 
-	if (depYtdlpSource) {
-		depYtdlpSource.addEventListener("change", () => {
-			const sourceVal = depYtdlpSource.value;
-			localStorage.setItem("ytdlpSource", sourceVal);
-			if (sourceVal === "system") {
-				localStorage.removeItem("ytdlp");
+	function activateYtdlpSource(source, customPath) {
+		if (overridePath) return;
+		const previousSource = getYtDlpSource(localStorage.getItem("ytdlpSource"), platform());
+		try {
+			if (!isTestMode && source !== "bundled") {
+				resolveYtDlpSelection({
+					platform: platform(), source, customPath, existsSync, execFileSync,
+				});
 			}
-			syncSegmentedUI("depYtdlpSegmented", depYtdlpSource);
-			if (sourceVal === "bundled") {
-				if (depYtdlpChannelBox) depYtdlpChannelBox.style.display = "block";
-				let targetPath = localStorage.getItem("ytdlp");
-				if (!targetPath && homedir) {
-					const exeName = platform && platform() === "win32" ? "ytdlp.exe" : "ytdlp";
-					targetPath = join(homedir(), ".ytDownloader", exeName);
-				}
-				if (targetPath && fs && fs.existsSync && fs.existsSync(targetPath)) {
-					checkYtdlp();
-					window.dispatchEvent(new CustomEvent("ytdownloader-reload-binaries"));
-				} else {
-					// switchYtdlpChannel starts async download and dispatches ytdownloader-reload-binaries in its .then() when finished
-					switchYtdlpChannel(depYtdlpChannel ? depYtdlpChannel.value : "nightly");
-				}
-			} else {
-				if (depYtdlpChannelBox) depYtdlpChannelBox.style.display = "none";
-				checkYtdlp();
-				window.dispatchEvent(new CustomEvent("ytdownloader-reload-binaries"));
-			}
-		});
+		} catch (error) {
+			syncYtdlpSource(previousSource);
+			showPopup(error.message, true);
+			return;
+		}
+
+		// Preserve the channel chosen by pre-source-selector versions.
+		if (!localStorage.getItem("ytdlpChannel")) localStorage.setItem("ytdlpChannel", currentYtdlpChannel);
+		if (customPath) localStorage.setItem(CUSTOM_YTDLP_PATH_KEY, customPath);
+		localStorage.setItem("ytdlpSource", source);
+		syncYtdlpSource(source);
+		checkYtdlp();
+		window.dispatchEvent(new Event("ytdownloader-reload-binaries"));
 	}
 
-	if (depYtdlpChannel) {
-		depYtdlpChannel.addEventListener("change", () => {
-			const channelVal = depYtdlpChannel.value;
-			localStorage.setItem("ytdlpChannel", channelVal);
-			syncChannelOptionUI(depYtdlpChannel);
-			switchYtdlpChannel(channelVal);
-		});
+	async function browseForYtdlp() {
+		try {
+			const path = await ipcRenderer.invoke("select-ytdlp-file");
+			if (!path) return;
+			if (!isTestMode) {
+				const version = await new Promise((resolve, reject) => {
+					execFile(path, ["--version"], { timeout: 3500, windowsHide: true }, (error, output) => {
+						if (error) reject(error);
+						else resolve(output);
+					});
+				});
+				if (!/^\d{4}\.\d{2}\.\d{2}/.test(version.trim())) throw new Error("Invalid yt-dlp version");
+			}
+			activateYtdlpSource("custom", path);
+		} catch (_) {
+			showPopup(translate("invalidBinarySelected", "The selected file is not a valid yt-dlp executable."), true);
+		}
 	}
+
+	depYtdlpSource?.addEventListener("change", () => {
+		const source = depYtdlpSource.value;
+		const customPath = localStorage.getItem(CUSTOM_YTDLP_PATH_KEY);
+		if (source === "custom" && (!customPath || !existsSync(customPath))) {
+			syncYtdlpSource(getYtDlpSource(localStorage.getItem("ytdlpSource"), platform()));
+			browseForYtdlp();
+		} else {
+			activateYtdlpSource(source, customPath);
+		}
+	});
+	getId("depChooseYtdlp")?.addEventListener("click", browseForYtdlp);
+	window.addEventListener("ytdownloader-binaries-changed", () => {
+		syncYtdlpSource(getYtDlpSource(localStorage.getItem("ytdlpSource"), platform()));
+		checkYtdlp();
+	});
+	depYtdlpChannel?.addEventListener("change", () => {
+		if (overridePath || depYtdlpSource?.value !== "bundled") return;
+		const channel = getYtDlpChannel(depYtdlpChannel.value);
+		localStorage.setItem("ytdlpChannel", channel);
+		syncChannelOptionUI(depYtdlpChannel);
+		window.dispatchEvent(new Event("ytdownloader-reload-binaries"));
+	});
 
 	if (depFfmpegSource) {
 		depFfmpegSource.addEventListener("change", () => {
@@ -1559,6 +1515,7 @@ function initDependenciesTab() {
 		if (!container || !selectEl) return;
 		const buttons = container.querySelectorAll(".dep-segment-btn");
 		buttons.forEach((btn) => {
+			btn.disabled = selectEl.disabled;
 			if (btn.dataset.value === selectEl.value) {
 				btn.classList.add("active");
 			} else {
@@ -1586,6 +1543,7 @@ function initDependenciesTab() {
 		const buttons = container.querySelectorAll(".dep-segment-btn");
 		buttons.forEach((btn) => {
 			btn.addEventListener("click", () => {
+				if (selectEl.disabled) return;
 				const val = btn.dataset.value;
 				if (val && selectEl.value !== val) {
 					selectEl.value = val;

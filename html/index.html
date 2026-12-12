@@ -57,17 +57,6 @@
         </div>
     </div>
 
-    <div id="popupBoxMac">
-        <div id="popupMac">
-            <p id="popupMacTxt" data-translate="homebrewYtDlpWarning">You need to download yt-dlp from homebrew first</p>
-            <div style="display: flex;">
-                <a class="blueBtn" id="openHomebrew" target="_blank" href="https://formulae.brew.sh/formula/yt-dlp"
-                    data-translate="openHomebrew">Open Homebrew</a>
-                <button class="advancedToggle" id="quitAppBtn" data-translate="close">Close</button>
-            </div>
-        </div>
-    </div>
-
     <!-- Hidden legacy menu elements for compatibility -->
     <div id="menu" class="menu" style="display: none;"></div>
     <img src="../assets/images/menu.png" alt="menu" id="menuIcon" style="display: none;">
@@ -1702,12 +1691,19 @@
                                 <div class="dep-segmented-control" id="depYtdlpSegmented">
                                     <button class="dep-segment-btn active" data-value="bundled" data-translate="appBundled">App bundled</button>
                                     <button class="dep-segment-btn" data-value="system" data-translate="systemPath">System (PATH)</button>
+                                    <button class="dep-segment-btn" data-value="custom" data-translate="customYtdlpExecutable">Custom</button>
                                 </div>
                                 <select id="depYtdlpSource" class="dep-hidden-select">
                                     <option value="bundled" data-translate="appBundled">App bundled</option>
                                     <option value="system" data-translate="systemPath">System (PATH)</option>
+                                    <option value="custom" data-translate="customYtdlpExecutable">Custom</option>
                                 </select>
                             </div>
+
+                            <div id="depYtdlpCustomBox" class="dep-options-container" hidden>
+                                <button type="button" class="blueBtn" id="depChooseYtdlp" data-translate="locateBinary">Browse for yt-dlp...</button>
+                            </div>
+                            <p id="depYtdlpSourceStatus" class="dep-subtitle" role="status"></p>
 
                             <div id="depYtdlpChannelBox" class="dep-options-container">
                                 <label class="dep-label" data-translate="ytDlpChannel">Release Channel</label>
