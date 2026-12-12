@@ -17,14 +17,7 @@ import {
 	parseCustomArgs,
 } from "./utils.js";
 import {selectVideo, selectAudio} from "./index.js";
-import {
-	CUSTOM_YTDLP_PATH_KEY,
-	findSystemYtDlp,
-	getManagedYtDlpPath,
-	getYtDlpChannel,
-	getYtDlpUpdateArgs,
-	resolveYtDlpSelection,
-} from "./ytdlp-source.js";
+import {getYtDlpUpdateCommand} from "./ytdlp-update.js";
 
 const {
 	shell,
@@ -42,6 +35,7 @@ const {
 	existsSync,
 	chmodSync,
 	cpSync,
+	copyFileSync,
 	writeFileSync,
 	unlinkSync,
 	readFileSync,
@@ -80,6 +74,7 @@ const CONSTANTS = {
 		TITLE_INPUT: "titleName",
 		URL_INPUTS: ".url",
 		AUDIO_PRESENT_SECTION: "audioPresent",
+		QUIT_APP_BTN: "quitAppBtn",
 		// Format Selectors
 		VIDEO_FORMAT_SELECT_CONTAINER: "videoFormatSelectContainer",
 		VIDEO_FORMAT_SELECT: "videoFormatSelect",
@@ -116,6 +111,7 @@ const CONSTANTS = {
 		COMPATIBLE_MODE_CHECKED: "compatibleModeChecked",
 		// Popups
 		POPUP_BOX: "popupBox",
+		POPUP_BOX_MAC: "popupBoxMac",
 		POPUP_TEXT: "popupText",
 		POPUP_MESSAGE: "popupMessage",
 		POPUP_SVG: "popupSvg",
@@ -270,14 +266,6 @@ class YtDownloaderApp {
 		this._setupAutoUpdaterListeners();
 		this._configureAutoUpdate();
 
-		window.addEventListener("ytdownloader-reload-binaries", () => {
-			if (!this.isInitialized) {
-				ipcRenderer.send("reload");
-				return;
-			}
-			this.reloadBinaries();
-		});
-
 		try {
 			const isTestMode = Boolean(
 				window.electronAPI && window.electronAPI.isTest,
@@ -297,16 +285,18 @@ class YtDownloaderApp {
 
 			window.AppBinaries = {
 				ytDlpPath: this.state.ytDlpPath,
-				ytDlpSource: this._resolvedYtDlpSource,
 				ytDlp: this.state.ytDlp,
 				ffmpegPath: this.state.ffmpegPath,
 				jsRuntimePath: this.state.jsRuntimePath,
 			};
 
-			window.dispatchEvent(new Event("ytdownloader-binaries-changed"));
 			console.log("yt-dlp path:", this.state.ytDlpPath);
 			console.log("ffmpeg path:", this.state.ffmpegPath);
 			console.log("JS runtime:", this.state.jsRuntimePath);
+
+			window.addEventListener("ytdownloader-reload-binaries", () => {
+				this.reloadBinaries();
+			});
 
 			// Defer background cleanup of orphaned temp files so it doesn't block startup
 			setTimeout(() => {
@@ -353,6 +343,18 @@ class YtDownloaderApp {
 				);
 				const mockYtDlp = isTestMode ? window.__mockYtDlp : null;
 
+				const ytdlpSource =
+					localStorage.getItem(
+						CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_SOURCE,
+					) || "bundled";
+				if (
+					ytdlpSource === CONSTANTS.YT_DLP_SOURCE.SYSTEM ||
+					ytdlpSource === "system"
+				) {
+					localStorage.removeItem(
+						CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_PATH,
+					);
+				}
 				const ytDlpPath = mockYtDlp
 					? "mock-ytdlp"
 					: await this._findOrDownloadYtDlp();
@@ -375,20 +377,17 @@ class YtDownloaderApp {
 
 				window.AppBinaries = {
 					ytDlpPath: this.state.ytDlpPath,
-					ytDlpSource: this._resolvedYtDlpSource,
 					ytDlp: this.state.ytDlp,
 					ffmpegPath: this.state.ffmpegPath,
 					jsRuntimePath: this.state.jsRuntimePath,
 				};
 
-				window.dispatchEvent(new Event("ytdownloader-binaries-changed"));
 				console.log(
 					"Re-resolved binary paths in-memory:",
 					window.AppBinaries,
 				);
 			} catch (error) {
 				console.error("Binary re-resolution failed:", error);
-				this._showPopup(error.message, true);
 			}
 		})();
 
@@ -791,25 +790,108 @@ class YtDownloaderApp {
 	 * @returns {Promise<string>} A promise that resolves with the path to yt-dlp.
 	 */
 	async _findOrDownloadYtDlp() {
-		const os = platform();
-		const managedPath = getManagedYtDlpPath(join, homedir(), os);
-		let selection = resolveYtDlpSelection({
-			platform: os,
-			source: localStorage.getItem(CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_SOURCE),
-			overridePath: env?.YTDOWNLOADER_YTDLP_PATH,
-			customPath: localStorage.getItem(CUSTOM_YTDLP_PATH_KEY),
-			managedPath,
-			existsSync,
-			execFileSync,
-		});
-		if (selection.source === "bundled") {
-			selection = await this.ensureYtDlpBinary(managedPath);
+		const hiddenDir = join(homedir(), ".ytDownloader");
+		const defaultYtDlpName = platform() === "win32" ? "ytdlp.exe" : "ytdlp";
+		const defaultYtDlpPath = join(hiddenDir, defaultYtDlpName);
+		const isMacOS = platform() === "darwin";
+
+		let executablePath = null;
+		let homebrewSelected = false;
+
+		// PRIORITY 1: Environment Variable
+		if (env && env.YTDOWNLOADER_YTDLP_PATH) {
+			if (existsSync(env.YTDOWNLOADER_YTDLP_PATH)) {
+				executablePath = env.YTDOWNLOADER_YTDLP_PATH;
+			} else {
+				throw new Error(
+					"YTDOWNLOADER_YTDLP_PATH is set, but no file exists there.",
+				);
+			}
 		}
 
-		localStorage.setItem(CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_PATH, selection.path);
-		this._resolvedYtDlpSource = selection.source;
-		this._runBackgroundUpdate(selection);
-		return selection.path;
+		// PRIORITY 2: macOS homebrew
+		else if (isMacOS) {
+			const possiblePaths = [
+				"/opt/homebrew/bin/yt-dlp", // Apple Silicon
+				"/usr/local/bin/yt-dlp", // Intel
+			];
+
+			executablePath = possiblePaths.find((p) => existsSync(p));
+
+			// If Homebrew check fails, show popup and abort
+			if (!executablePath) {
+				$(CONSTANTS.DOM_IDS.POPUP_BOX_MAC).style.display = "block";
+				console.warn("Homebrew yt-dlp not found. Prompting user.");
+
+				return "";
+			}
+			homebrewSelected = true;
+		}
+
+		// PRIORITY 3: User-selected source (Windows/Linux)
+		else {
+			const source =
+				localStorage.getItem(
+					CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_SOURCE,
+				) || CONSTANTS.YT_DLP_SOURCE.NIGHTLY;
+
+			// "system": use yt-dlp from PATH (apt/pip/etc.). Falls back to the
+			// managed binary if nothing is found in PATH.
+			if (
+				source === CONSTANTS.YT_DLP_SOURCE.SYSTEM ||
+				source === "system"
+			) {
+				try {
+					let systemPath;
+					if (platform() === "win32") {
+						systemPath = execSync("where yt-dlp")
+							.toString()
+							.split(/\r?\n/)[0]
+							.trim();
+					} else {
+						systemPath = execSync("command -v yt-dlp")
+							.toString()
+							.trim();
+					}
+					if (systemPath && existsSync(systemPath)) {
+						executablePath = systemPath;
+					}
+				} catch {
+					// Not found in PATH; fall back to the managed binary.
+				}
+			}
+
+			// "nightly" (default), or "system" fallback: use the app-managed
+			// binary. A stored path is reused; otherwise it is downloaded.
+			if (!executablePath) {
+				const storedPath = localStorage.getItem(
+					CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_PATH,
+				);
+
+				if (
+					storedPath &&
+					existsSync(storedPath) &&
+					storedPath.startsWith(hiddenDir)
+				) {
+					executablePath = storedPath;
+				}
+				// Download if missing
+				else {
+					executablePath =
+						await this.ensureYtDlpBinary(defaultYtDlpPath);
+				}
+			}
+		}
+
+		localStorage.setItem(
+			CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_PATH,
+			executablePath,
+		);
+
+		// Auto update
+		this._runBackgroundUpdate(executablePath, homebrewSelected);
+
+		return executablePath;
 	}
 
 	/**
@@ -849,19 +931,23 @@ class YtDownloaderApp {
 	/**
 	 * yt-dlp background update
 	 */
-	_runBackgroundUpdate(selection) {
+	_runBackgroundUpdate(executablePath, homebrewSelected) {
 		try {
 			const spawnFn =
 				window.electronAPI?.isTest && window.__mockSpawn
 					? window.__mockSpawn
 					: spawn;
 
-			const args = getYtDlpUpdateArgs(selection, getYtDlpChannel(
-				localStorage.getItem("ytdlpChannel"),
-				localStorage.getItem(CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_SOURCE),
-			));
-			if (!args) return;
-			const updateProc = spawnFn(selection.path, args);
+			const command = getYtDlpUpdateCommand({
+				executablePath,
+				homebrewSelected,
+				managedDir: join(homedir(), ".ytDownloader"),
+				join,
+				existsSync,
+				releaseChannel: localStorage.getItem("ytdlpChannel") || "nightly",
+			});
+			if (!command) return;
+			const updateProc = spawnFn(command.file, command.args);
 
 			let stdoutBuffer = "";
 			let hasStartedUpdate = false;
@@ -896,14 +982,31 @@ class YtDownloaderApp {
 			updateProc.stdout?.on("data", (data) => {
 				const output = data.toString();
 				stdoutBuffer += output;
-				console.log("yt-dlp update check:", output);
+				console.log(
+					command.homebrew ? "yt-dlp brew update:" : "yt-dlp update check:",
+					output,
+				);
+
 				const lower = stdoutBuffer.toLowerCase();
-				if (lower.includes("updating to")) startUpdating();
-				if (lower.includes("updated yt-dlp to")) didUpdate = true;
+				if (command.homebrew) {
+					if (
+						lower.includes("==> downloading") ||
+						lower.includes("==> upgrading")
+					) {
+						startUpdating();
+					}
+				} else {
+					if (lower.includes("updating to")) {
+						startUpdating();
+					}
+					if (lower.includes("updated yt-dlp to")) {
+						didUpdate = true;
+					}
+				}
 			});
 
 			updateProc.on("close", (code) => {
-				finishUpdating(didUpdate || code === 0);
+				finishUpdating(command.homebrew ? code === 0 : didUpdate || code === 0);
 			});
 		} catch (err) {
 			console.warn("Error initiating background update:", err);
@@ -916,12 +1019,12 @@ class YtDownloaderApp {
 	 * If download fails, presents interactive recovery options (retry, browse, system PATH, manual download, quit).
 	 *
 	 * @param {string} defaultYtDlpPath The expected path to the yt-dlp binary.
-	 * @returns {Promise<{source: string, path: string}>} The binary and its source.
+	 * @returns {Promise<string>} A promise that resolves with the path to the yt-dlp binary.
 	 */
 	async ensureYtDlpBinary(defaultYtDlpPath) {
 		try {
 			await promises.access(defaultYtDlpPath);
-			return { source: "bundled", path: defaultYtDlpPath };
+			return defaultYtDlpPath;
 		} catch {
 			// File not found, proceed to download attempt
 		}
@@ -975,7 +1078,7 @@ class YtDownloaderApp {
 
 		const tryDownload = async () => {
 			const preferredChannel =
-				getYtDlpChannel(localStorage.getItem("ytdlpChannel"), localStorage.getItem(CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_SOURCE));
+				localStorage.getItem("ytdlpChannel") || "nightly";
 			const channelsToTry = [
 				preferredChannel,
 				"stable",
@@ -1027,7 +1130,7 @@ class YtDownloaderApp {
 		};
 
 		try {
-			return { source: "bundled", path: await tryDownload() };
+			return await tryDownload();
 		} catch (initialError) {
 			console.error("All download channels failed:", initialError);
 
@@ -1045,8 +1148,24 @@ class YtDownloaderApp {
 						popupHint.style.display = "block";
 					}
 
-					let detectedSystemPath = findSystemYtDlp({ platform: platform(), execFileSync, existsSync });
-					if (detectedSystemPath && !isValidYtDlpBinary(detectedSystemPath)) detectedSystemPath = null;
+					let detectedSystemPath = null;
+					try {
+						if (platform() === "win32") {
+							detectedSystemPath = execSync("where yt-dlp")
+								.toString()
+								.split(/\r?\n/)[0]
+								.trim();
+						} else {
+							detectedSystemPath = execSync("command -v yt-dlp")
+								.toString()
+								.trim();
+						}
+						if (detectedSystemPath && !isValidYtDlpBinary(detectedSystemPath)) {
+							detectedSystemPath = null;
+						}
+					} catch (_) {
+						detectedSystemPath = null;
+					}
 
 					if (systemBtn) {
 						if (detectedSystemPath) {
@@ -1061,10 +1180,15 @@ class YtDownloaderApp {
 									detectedSystemPath,
 								);
 
+								const depYtdlpSource = $("depYtdlpSource");
+								if (depYtdlpSource) {
+									depYtdlpSource.value = "system";
+									depYtdlpSource.dispatchEvent(new Event("change"));
+								}
 
 								if (popupBox) popupBox.style.display = "none";
 								cleanupListeners();
-								resolve({ source: "system", path: detectedSystemPath });
+								resolve(detectedSystemPath);
 							};
 						} else {
 							systemBtn.style.display = "none";
@@ -1087,7 +1211,7 @@ class YtDownloaderApp {
 						try {
 							const downloadedPath = await tryDownload();
 							cleanupListeners();
-							resolve({ source: "bundled", path: downloadedPath });
+							resolve(downloadedPath);
 						} catch (retryErr) {
 							console.error("Retry failed:", retryErr);
 							showRecoveryUI();
@@ -1110,12 +1234,34 @@ class YtDownloaderApp {
 								return;
 							}
 
-							localStorage.setItem(CUSTOM_YTDLP_PATH_KEY, chosenPath);
-							localStorage.setItem(CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_SOURCE, "custom");
+							// Copy verified binary to where yt-dlp is usually placed
+							if (chosenPath !== defaultYtDlpPath) {
+								copyFileSync(chosenPath, defaultYtDlpPath);
+								if (platform() !== "win32") {
+									try {
+										chmodSync(defaultYtDlpPath, 0o755);
+									} catch (_) {}
+								}
+							}
+
+							localStorage.setItem(
+								CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_PATH,
+								defaultYtDlpPath,
+							);
+							localStorage.setItem(
+								CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_SOURCE,
+								"bundled",
+							);
+
+							const depYtdlpSource = $("depYtdlpSource");
+							if (depYtdlpSource) {
+								depYtdlpSource.value = "bundled";
+								depYtdlpSource.dispatchEvent(new Event("change"));
+							}
 
 							if (popupBox) popupBox.style.display = "none";
 							cleanupListeners();
-							resolve({ source: "custom", path: chosenPath });
+							resolve(defaultYtDlpPath);
 						} catch (dialogErr) {
 							console.error("Browse failed:", dialogErr);
 						}
@@ -1474,7 +1620,9 @@ class YtDownloaderApp {
 			this._showPopup(i18n.__("copiedText"), false);
 		});
 
-
+		$(CONSTANTS.DOM_IDS.QUIT_APP_BTN)?.addEventListener("click", () => {
+			ipcRenderer.send("quit", "quit");
+		});
 
 		$(CONSTANTS.DOM_IDS.COMPATIBLE_MODE_CHECKED)?.addEventListener(
 			"change",

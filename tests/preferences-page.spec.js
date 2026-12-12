@@ -44,36 +44,12 @@ test.describe("Preferences Page Tests", () => {
 		await expect(page.locator("#advancedTab")).not.toHaveClass(/active/);
 	});
 
-	test("custom yt-dlp selection persists and hides the managed update channel", async () => {
-		await page.click('button[data-tab="dependencies"]');
-		const customPath = os.platform() === "win32" ? "C:\\Test Tools\\yt-dlp.exe" : "/tmp/Test Tools/yt-dlp";
-		await electronApp.evaluate(({ dialog }, path) => {
-			dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
-		}, customPath);
-		await page.locator('#depYtdlpSegmented button[data-value="custom"]').click();
-		await expect(page.locator("#depYtdlpSource")).toHaveValue("custom");
-		await expect(page.locator("#depYtdlpCustomBox")).toBeVisible();
-		await expect(page.locator("#depYtdlpChannelBox")).toBeHidden();
-		expect(await page.evaluate(() => localStorage.getItem("ytdlpCustomPath"))).toBe(customPath);
-
-		await page.reload();
-		await page.waitForFunction(() => typeof window.switchView === "function");
-		await page.evaluate(() => window.switchView("view-preferences"));
-		await page.click('button[data-tab="dependencies"]');
-		await expect(page.locator("#depYtdlpSource")).toHaveValue("custom");
-		await expect(page.locator("#depYtdlpChannelBox")).toBeHidden();
-	});
-
 	test("dependencies settings options update localStorage and toggle channel visibility", async () => {
 		await page.click('button[data-tab="dependencies"]');
 		await expect(page.locator("#dependenciesTab")).toHaveClass(/active/);
 
-		// macOS defaults to System; other platforms default to app-managed.
-		if (os.platform() === "darwin") {
-			await expect(page.locator("#depYtdlpChannelBox")).toBeHidden();
-		} else {
-			await expect(page.locator("#depYtdlpChannelBox")).toBeVisible();
-		}
+		// Default yt-dlp channel box should be visible for bundled source
+		await expect(page.locator("#depYtdlpChannelBox")).toBeVisible();
 
 		// Change yt-dlp source to system
 		await page.selectOption("#depYtdlpSource", "system");
