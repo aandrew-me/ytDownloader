@@ -69,7 +69,8 @@ jobs:
                       NODE_ARCH="x64"
                       NPM_SCRIPT="gh-linux"
                   fi
-                  command -v patchelf >/dev/null || (sudo apt-get update && sudo apt-get install -y patchelf)
+                  sudo apt-get update
+                  sudo apt-get install -y patchelf binutils zsync
                   sudo snap install snapcraft --classic
                   wget "https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_linux_${FFMPEG_ARCH}.tar.xz"
                   NODE_ARCHIVE=$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep "linux-${NODE_ARCH}\.tar\.xz$" | awk '{print $2}')
@@ -84,6 +85,8 @@ jobs:
                   rm "ffmpeg_linux_${FFMPEG_ARCH}.tar.xz"
                   npm i
                   npm run "$NPM_SCRIPT"
+                  VERSION=$(node -p "require('./package.json').version")
+                  gh release upload "v${VERSION}" release/*.AppImage.zsync --clobber
 
             - name: Macos Intel Build
               if: matrix.target == 'macos-intel'
