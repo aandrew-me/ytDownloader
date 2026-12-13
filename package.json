@@ -1,11 +1,11 @@
 {
 	"dependencies": {
-		"electron-updater": "^6.8.9",
-		"systeminformation": "^5.31.7",
+		"electron-updater": "^6.8.12",
+		"systeminformation": "^6.0.2",
 		"yt-dlp-wrap-plus": "^2.5.0"
 	},
 	"name": "ytdownloader",
-	"version": "4.2.1",
+	"version": "4.3.0",
 	"main": "main.js",
 	"scripts": {
 		"start": "electron .",
@@ -37,9 +37,9 @@
 	"description": "Download videos and audios from YouTube and many other sites",
 	"devDependencies": {
 		"@playwright/test": "^1.45.0",
-		"electron": "^44.6.0",
+		"electron": "^45.7.0",
 		"electron-builder": "^26.15.7",
-		"typescript": "^5.3.3"
+		"typescript": "^7.0.2"
 	},
 	"build": {
 		"productName": "YTDownloader",
