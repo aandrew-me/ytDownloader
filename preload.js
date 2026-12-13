@@ -3,7 +3,7 @@ const path = require("path");
 const os = require("os");
 const fs = require("fs");
 const originalFs = require("original-fs");
-const { exec, execSync, spawn, spawnSync, execFileSync } = require("child_process");
+const { exec, execSync, spawn, spawnSync } = require("child_process");
 const crypto = require("crypto");
 let YTDlpWrap;
 
@@ -416,6 +416,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	readdirSync: (p, options) => fs.readdirSync(p, options),
 	statSync: (p) => fs.statSync(p),
 	lstatSync: (p) => fs.lstatSync(p),
+	realpathSync: (p) => fs.realpathSync(p),
 	promises: {
 		readFile: (p, options) => fs.promises.readFile(p, options),
 		writeFile: (p, data, options) => fs.promises.writeFile(p, data, options),
@@ -437,7 +438,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	spawnSync: (command, args, options) => spawnSync(command, args, options),
 	exec: (command, options, callback) => exec(command, options, callback),
 	execSync: (command, options) => execSync(command, { encoding: "utf-8", ...options }),
-	execFileSync: (file, args, options) => execFileSync(file, args, { encoding: "utf-8", ...options }),
 	si: {
 		graphics: () => require("systeminformation").graphics(),
 	},

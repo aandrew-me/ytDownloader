@@ -1188,15 +1188,17 @@ test.describe("Main Page Download Tests", () => {
 		expect(downloadCmd.join(" ")).not.toContain("ffmpeg:-c:v libx264");
 	});
 
-	async function startMockYtDlpUpdate(page) {
-		await page.evaluate(() => {
+	async function startMockYtDlpUpdate(page, { executablePath, isManaged = true, brewPath } = {}) {
+		return page.evaluate(({ executablePath, isManaged, brewPath }) => {
 			const listeners = {};
 			const stdoutCbs = [];
+			let command;
 			window.__mockUpdateController = {
 				emitStdout: (text) => stdoutCbs.forEach((cb) => cb(text)),
 				emitClose: (code) => (listeners["close"] || []).forEach((cb) => cb(code)),
 			};
-			window.__mockSpawn = () => {
+			window.__mockSpawn = (file, args) => {
+				command = [file, ...args];
 				const proc = {
 					stdout: { on: (e, cb) => { if (e === "data") stdoutCbs.push(cb); } },
 					stderr: { on: () => {} },
@@ -1220,9 +1222,54 @@ test.describe("Main Page Download Tests", () => {
 				".ytDownloader",
 				window.electronAPI.platform() === "win32" ? "ytdlp.exe" : "ytdlp",
 			);
-			window.app._runBackgroundUpdate(managedPath, false);
-		});
+			if (brewPath) window.app._findYtDlpBrew = () => brewPath;
+			window.app._runBackgroundUpdate(executablePath || managedPath, isManaged);
+			return command;
+		}, { executablePath, isManaged, brewPath });
 	}
+
+	test("a missing custom yt-dlp opens recovery with the saved path and a file picker", async () => {
+		await electronApp.evaluate(({ dialog }) => {
+			dialog.showOpenDialog = async () => {
+				globalThis.ytDlpRecoveryPickerOpened = true;
+				return { canceled: true, filePaths: [] };
+			};
+		});
+
+		const missingPath = await page.evaluate(() => {
+			const path = window.electronAPI.join(window.electronAPI.tmpdir(), "missing-yt-dlp", crypto.randomUUID());
+			localStorage.setItem("ytdlpSource", "custom");
+			localStorage.setItem("ytdlpCustomPath", path);
+			void window.app._findOrDownloadYtDlp();
+			return path;
+		});
+
+		await expect(page.locator("#popupHint")).toHaveText(missingPath);
+		await page.locator("#popupBrowseBtn").click();
+		await expect.poll(() => electronApp.evaluate(() => globalThis.ytDlpRecoveryPickerOpened)).toBe(true);
+		await expect(page.locator("#popupBox")).toBeVisible();
+		expect(await page.evaluate(() => localStorage.getItem("ytdlpCustomPath"))).toBe(missingPath);
+	});
+
+	test("yt-dlp startup update uses the command for the resolved installation", async () => {
+		await page.evaluate(() => localStorage.setItem("ytdlpChannel", "stable"));
+		expect((await startMockYtDlpUpdate(page)).slice(1)).toEqual(["--update-to", "stable"]);
+
+		const externalPath = "/custom tools/yt-dlp";
+		expect(await startMockYtDlpUpdate(page, {
+			executablePath: externalPath,
+			isManaged: false,
+		})).toEqual([externalPath, "--update"]);
+		await page.evaluate(() => window.__mockUpdateController.emitClose(1));
+		await expect(page.locator("#popupBox")).toBeHidden();
+
+		const brewPath = "/opt/homebrew/bin/brew";
+		expect(await startMockYtDlpUpdate(page, {
+			executablePath: "/opt/homebrew/bin/yt-dlp",
+			isManaged: false,
+			brewPath,
+		})).toEqual([brewPath, "upgrade", "yt-dlp"]);
+	});
 
 	test("yt-dlp update download shows centered blocking popup and blocks actions until finished", async () => {
 		const testUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
