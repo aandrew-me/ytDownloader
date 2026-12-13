@@ -1,6 +1,24 @@
 import { getId } from "./utils.js";
 
-export function switchView(targetViewId) {
+const viewModules = {
+	"view-history": () => import("./history_ui.js"),
+	"view-compressor": () => import("./compressor.js"),
+	"view-preferences": () => import("./preferences.js"),
+};
+
+export async function switchView(targetViewId) {
+	const target = getId(targetViewId);
+	if (!target?.classList.contains("page-view")) return;
+	const previous = document.querySelector(".page-view.active");
+	if (previous && previous !== target) previous.dispatchEvent(new Event("view-hidden"));
+	const template = target.querySelector(":scope > template");
+	if (template) {
+		template.replaceWith(template.content);
+		window.i18n?.translatePage(target);
+		if (targetViewId === "view-playlist") window.playlistDownloader.init();
+		if (targetViewId === "view-logs") window.initLogsUI();
+	}
+
 	const views = document.querySelectorAll(".page-view");
 	const navItems = document.querySelectorAll(".nav-item");
 
@@ -22,6 +40,11 @@ export function switchView(targetViewId) {
 		}
 	});
 
+	if (viewModules[targetViewId]) {
+		await viewModules[targetViewId]();
+		if (!target.classList.contains("active")) return;
+	}
+
 	if (targetViewId === "view-history" && typeof window.loadHistory === "function") {
 		window.loadHistory();
 	}
@@ -35,8 +58,8 @@ export function switchView(targetViewId) {
 	}
 
 	if (targetViewId === "view-playlist" && window.playlistDownloader) {
-		window.playlistDownloader.initUI();
-		window.playlistDownloader.loadInitialConfig();
+		if (!template) window.playlistDownloader.loadInitialConfig();
+		window.playlistDownloader.updateVisibleItems();
 		if (typeof window.playlistDownloader._updateEmptyStateUI === "function") {
 			window.playlistDownloader._updateEmptyStateUI();
 		}

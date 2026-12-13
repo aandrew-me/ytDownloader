@@ -7,7 +7,23 @@ import { showPopup } from "./utils.js";
 const { ipcRenderer, clipboard } = window.electronAPI || {};
 
 let allHistory = [];
+const pageSize = 50;
 let filteredHistory = [];
+let pageIndex = 0;
+let previousSearchTerm = "";
+let previousFormat = "";
+let searchTimer;
+let requestId = 0;
+const view = document.getElementById("view-history");
+const list = document.getElementById("historyListContainer");
+
+view.addEventListener("view-hidden", () => {
+	requestId++;
+	clearTimeout(searchTimer);
+	allHistory = [];
+	filteredHistory = [];
+	list.replaceChildren();
+});
 
 // Translate function
 function t(key, fallback) {
@@ -19,10 +35,12 @@ function t(key, fallback) {
 }
 
 export function loadHistory() {
-	if (!ipcRenderer || !ipcRenderer.invoke) return;
+	if (!view.classList.contains("active")) return;
+	const request = ++requestId;
 	ipcRenderer
 		.invoke("get-download-history")
 		.then((history) => {
+			if (request !== requestId) return;
 			allHistory = history || [];
 			filterHistory();
 			updateStats();
@@ -50,6 +68,13 @@ export function filterHistory() {
 		return matchesSearch && matchesFormat;
 	});
 
+	if (searchTerm !== previousSearchTerm || format !== previousFormat) {
+		pageIndex = 0;
+		previousSearchTerm = searchTerm;
+		previousFormat = format;
+	}
+	const lastPageIndex = Math.max(0, Math.ceil(filteredHistory.length / pageSize) - 1);
+	pageIndex = Math.min(pageIndex, lastPageIndex);
 	renderHistory(filteredHistory);
 }
 
@@ -102,14 +127,17 @@ export function renderHistory(historyItems) {
 		return;
 	}
 
-	historyItems.forEach((item) => {
+	const start = pageIndex * pageSize;
+	historyItems.slice(start, start + pageSize).forEach((item, index) => {
 		const itemDiv = document.createElement("div");
 		itemDiv.className = "history-item";
 		itemDiv.dataset.id = item.id;
+		itemDiv.dataset.index = start + index;
 
 		const thumbnail = document.createElement(item.thumbnail ? "img" : "div");
 		thumbnail.className = "history-item-thumbnail";
 		if (item.thumbnail) {
+			thumbnail.loading = "lazy";
 			thumbnail.src = item.thumbnail;
 			thumbnail.alt = "thumbnail";
 		}
@@ -169,10 +197,6 @@ export function renderHistory(historyItems) {
 			const copyBtn = document.createElement("button");
 			copyBtn.className = "copy-url-btn";
 			copyBtn.textContent = t("copyUrl", "Copy URL");
-			copyBtn.addEventListener("click", async () => {
-				await clipboard.writeText(item.url);
-				showPopup(t("urlCopiedToClipboard", "URL copied to clipboard"));
-			});
 			actions.appendChild(copyBtn);
 		}
 
@@ -180,38 +204,54 @@ export function renderHistory(historyItems) {
 			const openBtn = document.createElement("button");
 			openBtn.className = "open-file-btn";
 			openBtn.textContent = t("open", "Open");
-			openBtn.addEventListener("click", () => {
-				ipcRenderer.invoke("show-file", item.filePath);
-			});
 			actions.appendChild(openBtn);
 		}
 
 		const deleteBtn = document.createElement("button");
 		deleteBtn.className = "delete-btn";
 		deleteBtn.textContent = t("delete", "Delete");
-		deleteBtn.addEventListener("click", async () => {
-			const confirmed = await showConfirmDialog(
-				t(
-					"confirmDeleteHistoryItem",
-					"Are you sure you want to delete this item from history?",
-				),
-				t("delete", "Delete"),
-			);
-			if (confirmed) {
-				ipcRenderer
-					.invoke("delete-history-item", item.id)
-					.then(() => {
-						loadHistory();
-					})
-					.catch((err) => console.error("Failed to delete item:", err));
-			}
-		});
 		actions.appendChild(deleteBtn);
 
 		itemDiv.appendChild(actions);
 		container.appendChild(itemDiv);
 	});
+
+	if (historyItems.length <= pageSize) return;
+	const pages = document.createElement("div");
+	pages.className = "history-pages";
+	for (let i = 0; i < Math.ceil(historyItems.length / pageSize); i++) {
+		const button = document.createElement("button");
+		button.textContent = String(i + 1);
+		button.dataset.page = i;
+		if (i === pageIndex) button.setAttribute("aria-current", "page");
+		pages.appendChild(button);
+	}
+	container.appendChild(pages);
 }
+
+list.addEventListener("click", async (event) => {
+	const button = event.target.closest("button");
+	if (!button) return;
+	if (button.dataset.page !== undefined) {
+		pageIndex = Number(button.dataset.page);
+		renderHistory(filteredHistory);
+		view.scrollIntoView({ block: "start" });
+		return;
+	}
+	const item = filteredHistory[button.closest(".history-item")?.dataset.index];
+	if (!item) return;
+	if (button.matches(".copy-url-btn")) {
+		await clipboard.writeText(item.url);
+		showPopup(t("urlCopiedToClipboard"));
+	} else if (button.matches(".open-file-btn")) {
+		await ipcRenderer.invoke("show-file", item.filePath);
+	} else if (button.matches(".delete-btn") && await showConfirmDialog(
+		t("confirmDeleteHistoryItem"), t("delete"),
+	)) {
+		await ipcRenderer.invoke("delete-history-item", item.id);
+		loadHistory();
+	}
+});
 
 function formatFileSize(bytes) {
 	if (!bytes || bytes === 0) return "0 B";
@@ -281,12 +321,15 @@ export function updateStats() {
 		.catch(() => {});
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+function initHistory() {
 	const searchBox = document.getElementById("searchBox");
 	const formatFilter = document.getElementById("formatFilter");
 	const clearAllBtn = document.getElementById("clearAllBtn");
 
-	if (searchBox) searchBox.addEventListener("input", filterHistory);
+	if (searchBox) searchBox.addEventListener("input", () => {
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(filterHistory, 125);
+	});
 	if (formatFilter) formatFilter.addEventListener("change", filterHistory);
 	if (clearAllBtn) {
 		clearAllBtn.addEventListener("click", async () => {
@@ -307,7 +350,8 @@ document.addEventListener("DOMContentLoaded", () => {
 			}
 		});
 	}
-});
+}
+initHistory();
 
 document.addEventListener("translations-loaded", () => {
 	if (allHistory && allHistory.length > 0) {

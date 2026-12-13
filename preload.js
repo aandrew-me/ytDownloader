@@ -121,6 +121,15 @@ function prepareYTDlpOptions(options, cancellationSignal) {
 	return { localOpts, realSignal };
 }
 
+// Keep background queues responsive while any download or encoder is running.
+let activeChildren = 0;
+function trackChild(child) {
+	if (++activeChildren === 1) ipcRenderer.send("worker-activity", true);
+	child.once("close", () => {
+		if (--activeChildren === 0) ipcRenderer.send("worker-activity", false);
+	});
+}
+
 function createYTDlpWrapInstance(binaryPath) {
 	let instance;
 	const getInstance = () => {
@@ -134,6 +143,7 @@ function createYTDlpWrapInstance(binaryPath) {
 		exec: (args = [], options = {}, cancellationSignal) => {
 			const { localOpts, realSignal } = prepareYTDlpOptions(options, cancellationSignal);
 			const proc = getInstance().exec(args, localOpts, realSignal);
+			trackChild(proc.ytDlpProcess);
 			const spawnargs =
 				proc.ytDlpProcess && proc.ytDlpProcess.spawnargs
 					? [...proc.ytDlpProcess.spawnargs]
@@ -199,7 +209,9 @@ function createYTDlpWrapInstance(binaryPath) {
 		},
 		execPromise: (args = [], options = {}, cancellationSignal) => {
 			const { localOpts, realSignal } = prepareYTDlpOptions(options, cancellationSignal);
-			return getInstance().execPromise(args, localOpts, realSignal);
+			const promise = getInstance().execPromise(args, localOpts, realSignal);
+			trackChild(promise.ytDlpProcess);
+			return promise;
 		},
 		getExtractorTitles: () => {
 			return getInstance().getExtractorTitles();
@@ -227,6 +239,7 @@ const YTDlpWrapBridge = {
 const spawnWrapper = (command, args = [], options = {}) => {
 	const safeOpts = { ...options, cwd: getSafeCwd(options?.cwd) };
 	const child = spawn(command, args, safeOpts);
+	trackChild(child);
 	const childWrapper = {
 		stdout: {
 			on: (event, cb) => {
@@ -418,6 +431,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	lstatSync: (p) => fs.lstatSync(p),
 	realpathSync: (p) => fs.realpathSync(p),
 	promises: {
+		cp: (src, dest, options) => fs.promises.cp(src, dest, options),
+		copyFile: (src, dest) => fs.promises.copyFile(src, dest),
 		readFile: (p, options) => fs.promises.readFile(p, options),
 		writeFile: (p, data, options) => fs.promises.writeFile(p, data, options),
 		access: (p, mode) => fs.promises.access(p, mode),

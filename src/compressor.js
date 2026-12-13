@@ -18,10 +18,6 @@ const getFilePath = (file) =>
 	file?.path ||
 	"";
 
-document.addEventListener("translations-loaded", () => {
-	window.i18n.translatePage();
-});
-
 const dom = {
 	fileInput: getId("fileInput"),
 	selectedFilesDiv: getId("selected-files"),

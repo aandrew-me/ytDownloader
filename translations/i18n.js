@@ -83,20 +83,20 @@ function I18n() {
 			: phrase;
 	};
 
-	this.translatePage = () => {
-		document.querySelectorAll("[data-translate]").forEach((element) => {
+	this.translatePage = (root = document) => {
+		root.querySelectorAll("[data-translate]").forEach((element) => {
 			const key = element.getAttribute("data-translate");
 			element.textContent = this.__(key);
 		});
 
-		document
+		root
 			.querySelectorAll("[data-translate-placeholder]")
 			.forEach((element) => {
 				const key = element.getAttribute("data-translate-placeholder");
 				element.placeholder = this.__(key);
 			});
 
-		document
+		root
 			.querySelectorAll("[data-translate-title]")
 			.forEach((element) => {
 				const key = element.getAttribute("data-translate-title");
