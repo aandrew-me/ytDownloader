@@ -6,12 +6,11 @@ if ! command -V curl > /dev/null 2>&1; then
     exit
 fi
 
-wget "https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_linux_amd64.tar.xz"
-tar -xf ffmpeg_linux_amd64.tar.xz
-mv ffmpeg_linux_amd64 ffmpeg
+wget "https://github.com/aandrew-me/FFmpeg-Builds-Custom/releases/download/latest/ffmpeg-n6.1-latest-linux64-gpl-shared-6.1-lto.tar.xz"
+tar -xf ffmpeg-n6.1-latest-linux64-gpl-shared-6.1-lto.tar.xz
+mv ffmpeg-n6.1-latest-linux64-gpl-shared-6.1-lto ffmpeg
 chmod +x ffmpeg/bin/ffmpeg
 chmod +x ffmpeg/bin/ffprobe
-chmod +x ffmpeg/bin/ffplay
 
 # yt-dlp's EJS requires Node.js >= 22 for the JavaScript challenge solver
 # (yt_dlp/.../jsc/_builtin/node.py: MIN_SUPPORTED_VERSION = (22, 0, 0)).

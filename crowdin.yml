@@ -1,3 +1,0 @@
-files:
-  - source: /translations/en.json
-    translation: /translations/%locale%.json
