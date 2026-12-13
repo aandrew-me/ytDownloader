@@ -92,7 +92,8 @@
 			"output": "release"
 		},
 		"toolsets": {
-			"appimage": "1.0.3"
+			"appimage": "1.0.3",
+			"winCodeSign": "1.1.0"
 		},
 		"linux": {
 			"target": [
