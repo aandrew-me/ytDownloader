@@ -454,7 +454,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	exec: (command, options, callback) => exec(command, options, callback),
 	execSync: (command, options) => execSync(command, { encoding: "utf-8", ...options }),
 	si: {
-		graphics: () => require("systeminformation").graphics(),
+		graphics: async () => ({ controllers: await require("systeminformation").gpu() }),
 	},
 	crypto: {
 		randomUUID: () => crypto.randomUUID(),
