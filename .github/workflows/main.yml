@@ -61,28 +61,29 @@ jobs:
               if: startsWith(matrix.target, 'linux-')
               run: |
                   if [ "${{ matrix.target }}" = "linux-arm64" ]; then
-                      FFMPEG_ARCH="arm64"
+                      FFMPEG_ARCH="linuxarm64"
                       NODE_ARCH="arm64"
                       NPM_SCRIPT="gh-linux-arm64"
                   else
-                      FFMPEG_ARCH="amd64"
+                      FFMPEG_ARCH="linux64"
                       NODE_ARCH="x64"
                       NPM_SCRIPT="gh-linux"
                   fi
+                  FFMPEG_FILE="ffmpeg-n6.1-latest-${FFMPEG_ARCH}-gpl-shared-6.1-lto"
                   sudo apt-get update
                   sudo apt-get install -y patchelf binutils zsync
                   sudo snap install snapcraft --classic
-                  wget "https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_linux_${FFMPEG_ARCH}.tar.xz"
+                  wget "https://github.com/aandrew-me/FFmpeg-Builds-Custom/releases/download/latest/${FFMPEG_FILE}.tar.xz"
                   NODE_ARCHIVE=$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep "linux-${NODE_ARCH}\.tar\.xz$" | awk '{print $2}')
                   curl -fsSL "https://nodejs.org/dist/latest-v22.x/${NODE_ARCHIVE}" | tar -xJ --strip-components=2 --wildcards '*/bin/node'
                   chmod +x node
-                  tar -xf "ffmpeg_linux_${FFMPEG_ARCH}.tar.xz"
-                  mv "ffmpeg_linux_${FFMPEG_ARCH}" ffmpeg
+                  tar -xf "${FFMPEG_FILE}.tar.xz"
+                  mv "${FFMPEG_FILE}" ffmpeg
                   chmod +x ffmpeg/bin/ffmpeg
                   chmod +x ffmpeg/bin/ffprobe
                   patchelf --set-rpath '$ORIGIN/../lib' ffmpeg/bin/ffmpeg
                   patchelf --set-rpath '$ORIGIN/../lib' ffmpeg/bin/ffprobe
-                  rm "ffmpeg_linux_${FFMPEG_ARCH}.tar.xz"
+                  rm "${FFMPEG_FILE}.tar.xz"
                   npm i
                   npm run "$NPM_SCRIPT"
                   VERSION=$(node -p "require('./package.json').version")
@@ -115,9 +116,9 @@ jobs:
               shell: powershell
               run: |
                   curl.exe -fsSL "https://nodejs.org/dist/latest-v22.x/win-x64/node.exe" -o node.exe
-                  curl.exe -fsSL "https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_win64.zip" -o ffmpeg_win64.zip
+                  curl.exe -fsSL "https://github.com/aandrew-me/FFmpeg-Builds-Custom/releases/download/latest/ffmpeg-n6.1-latest-win64-gpl-shared-6.1-lto.zip" -o ffmpeg_win64.zip
                   Expand-Archive -Path ffmpeg_win64.zip -DestinationPath .
-                  Move-Item -Path .\ffmpeg_win64 -Destination .\ffmpeg
+                  Move-Item -Path .\ffmpeg-n6.1-latest-win64-gpl-shared-6.1-lto -Destination .\ffmpeg
                   Remove-Item -Path ffmpeg_win64.zip
                   npm i
                   npm run gh-windows
