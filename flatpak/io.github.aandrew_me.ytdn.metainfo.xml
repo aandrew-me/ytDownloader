@@ -17,19 +17,20 @@
   <content_rating type="oars-1.1" />  
   
   <description>
-    <p>ytDownloader (Formerly know as Youtube Downloader Plus) lets you download videos and audios
+    <p>ytDownloader lets you download videos and audios
       of different qualities from hundreds of
       sites including the popular ones but not limited to Youtube, Facebook, Instagram, Tiktok,
       Twitter, Twitch and so on.</p>
     <p>✔️ Supports high quality video resolutions</p>
     <p>✔️ Video Compressor with Hardware Acceleration</p>
     <p>✔️ Supports audio extraction in multiple formats</p>
-    <p>✔️ Supports playlist downloads</p>
-    <p>✔️ Supports downloading particular ranges</p>
+    <p>✔️ Supports playlist and batch downloads</p>
+    <p>✔️ Supports downloading particular ranges and chapters</p>
     <p>✔️ Supports downloading subtitles</p>
     <p>✔️ Supports multiple themes</p>
     <p>✔️ Completely free and open source</p>
     <p>✔️ Fast download speeds</p>
+    <p>✔️ Modern UI</p>
   </description>
   
   <screenshots>
@@ -64,6 +65,17 @@
   </screenshots>
 
   <releases>
+    <release version="4.3.0" date="2026-12-13">
+      <description>
+        <p>Improved app starting speed and memory usage</p>
+        <p>Removed window jump and flash when launching app</p>
+        <p>Added more smooth animations</p>
+        <p>yt-dlp auto update improvements</p>
+        <p>Reduced app size by removing node dependency and optimizing ffmpeg build</p>
+        <p>Minor improvements and fixes</p>
+      </description>
+    </release>
+
       <release version="4.2.0" date="2026-11-25">
       <description>
         <p>Added a toggle to download videos in highly compatible mode</p>
