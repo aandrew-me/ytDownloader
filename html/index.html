@@ -26,9 +26,6 @@
     <script type="module" src="../src/renderer.js"></script>
     <script type="module" src="../src/index.js"></script>
     <script type="module" src="../src/playlist.js"></script>
-    <script type="module" src="../src/compressor.js"></script>
-    <script type="module" src="../src/preferences.js"></script>
-    <script type="module" src="../src/history_ui.js"></script>
     <script type="module" src="../src/common.js"></script>
 
 </head>
@@ -620,6 +617,7 @@
 
             <!-- View 3: Download Playlist -->
             <section id="view-playlist" class="page-view hidden">
+                <template>
                 <div class="home-top-bar playlist-top-bar">
                     <div class="mode-toggle-group">
                         <button id="playlistModeBatchBtn" class="mode-btn active" type="button" data-translate="batchPlaylist">Batch (All)</button>
@@ -1089,10 +1087,12 @@
                     </div>
                 </div>
                 </div>
+                </template>
             </section>
 
             <!-- View 4: Video Compressor -->
             <section id="view-compressor" class="page-view hidden">
+                <template>
                 <div class="container">
                     <div class="drop-zone">
                         <p data-translate="dragAndDropFiles">Drag and drop file(s)</p>
@@ -1235,10 +1235,12 @@
                     </div>
                 </div>
                 <div id="compression-status"></div>
+                </template>
             </section>
 
             <!-- View 5: Download History -->
             <section id="view-history" class="page-view hidden">
+                <template>
                 <div class="history-container">
                     <div class="history-controls">
                         <input type="text" id="searchBox" data-translate-placeholder="searchByTitleOrUrl" placeholder="Search by title or URL...">
@@ -1253,10 +1255,12 @@
                     </div>
                     <div id="historyListContainer" class="history-list"></div>
                 </div>
+                </template>
             </section>
 
             <!-- View 6: Preferences -->
             <section id="view-preferences" class="page-view hidden">
+                <template>
                 <header class="main-header">
                     <div class="header-core">
                         <div class="search-wrapper">
@@ -1850,10 +1854,12 @@
                         </div>
                     </div>
                 </main>
+                </template>
             </section>
 
             <!-- View 7: Logs -->
             <section id="view-logs" class="page-view hidden">
+                <template>
                 <div class="logs-container">
                     <div class="logs-header">
                         <div class="logs-title-wrap">
@@ -1885,6 +1891,7 @@
                     </div>
                     <div id="logsToast" class="logs-toast" style="display: none;"></div>
                 </div>
+                </template>
             </section>
 
             <!-- View 8: About -->
@@ -2030,12 +2037,12 @@
     <script>
         // Populate about section info
         document.addEventListener("DOMContentLoaded", () => {
-            try {
-                const pkgPath = window.electronAPI.path.join(window.electronAPI.__dirname, "../package.json");
-                const pkg = JSON.parse(window.electronAPI.readFileSync(pkgPath, "utf8"));
+            const { ipcRenderer } = window.electronAPI;
+            ipcRenderer.once("version", (_, version) => {
                 const verEl = document.getElementById("version");
-                if (verEl && pkg.version) verEl.textContent = "v" + pkg.version;
-            } catch (_) {}
+                if (verEl && version) verEl.textContent = "v" + version;
+            });
+            ipcRenderer.send("get-version");
 
             const platEl = document.getElementById("about-platform");
             if (platEl && window.electronAPI.os) {

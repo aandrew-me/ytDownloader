@@ -4410,6 +4410,27 @@ button.danger-btn:active {
 	filter: none;
 }
 
+.history-pages {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px;
+}
+
+.history-pages button {
+	padding: 6px 10px;
+	cursor: pointer;
+	background: var(--box-main);
+	color: var(--text);
+	border: 1px solid var(--box-separation);
+	border-radius: 6px;
+}
+
+.history-pages [aria-current] {
+	border-color: var(--blueBtn);
+	font-weight: bold;
+}
+
 .history-list {
 	display: flex;
 	flex-direction: column;
@@ -6578,11 +6599,42 @@ body.rtl .header-core {
 }
 
 .selective-items-list {
+	position: relative;
+	overflow-anchor: none;
 	max-width: 850px;
 	margin: 0 auto 30px auto;
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
+}
+
+.selective-items-list.virtual .selective-item-card {
+	position: absolute;
+	width: 100%;
+	height: var(--card-height);
+}
+
+/* Use the channel line for progress so a download never changes the scroll range. */
+.selective-items-list.virtual .has-progress .selective-item-meta {
+	display: none;
+}
+
+.selective-items-list.virtual .selective-item-status {
+	order: 1;
+	flex-direction: row;
+	align-items: center;
+	margin-top: 0;
+}
+
+.selective-items-list.virtual .selective-item-controls {
+	order: 2;
+}
+
+.selective-items-list.virtual .selective-prog-text {
+	max-width: 65%;
+	flex-shrink: 0;
+	margin: 0;
+	padding: 0;
 }
 
 .selective-item-card {
@@ -6720,6 +6772,9 @@ body.rtl .header-core {
 }
 
 .selective-prog-text {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	font-size: 12px;
 	color: var(--text-secondary, #94a3b8);
 	margin-top: 6px;

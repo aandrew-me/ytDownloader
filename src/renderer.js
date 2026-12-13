@@ -8,6 +8,8 @@ import {
 	formatBitrate,
 	formatHasAudio,
 	findFfmpeg,
+	firstOutputLine,
+	canAccessPath,
 	ensureFfmpegLibsLoadable,
 	getJsRuntimePath,
 	getYtDlpVersion,
@@ -31,12 +33,10 @@ const {
 	platform,
 	tmpdir,
 	join,
-	mkdirSync,
 	accessSync,
 	promises,
 	existsSync,
 	chmodSync,
-	cpSync,
 	writeFileSync,
 	unlinkSync,
 	readFileSync,
@@ -259,37 +259,14 @@ class YtDownloaderApp {
 	 * and attaching event listeners.
 	 */
 	async initialize() {
-		await this._initializeTranslations();
-
-		this._setupDirectories();
+		await Promise.all([window.i18nReady, this._setupDirectories()]);
 		this._configureTray();
 		this._configureGlobalHotkey();
 		this._setupAutoUpdaterListeners();
 		this._configureAutoUpdate();
 
 		try {
-			const isTestMode = Boolean(
-				window.electronAPI && window.electronAPI.isTest,
-			);
-			const mockYtDlp = isTestMode ? window.__mockYtDlp : null;
-			this.state.ytDlpPath = mockYtDlp
-				? "mock-ytdlp"
-				: await this._findOrDownloadYtDlp();
-			this.state.ytDlp = mockYtDlp || YTDlpWrap.new(this.state.ytDlpPath);
-			this.state.ffmpegPath = mockYtDlp
-				? "ffmpeg"
-				: await findFfmpeg();
-			ensureFfmpegLibsLoadable(this.state.ffmpegPath);
-			this.state.jsRuntimePath = mockYtDlp
-				? ""
-				: await getJsRuntimePath();
-
-			window.AppBinaries = {
-				ytDlpPath: this.state.ytDlpPath,
-				ytDlp: this.state.ytDlp,
-				ffmpegPath: this.state.ffmpegPath,
-				jsRuntimePath: this.state.jsRuntimePath,
-			};
+			await this._resolveBinaries();
 
 			console.log("yt-dlp path:", this.state.ytDlpPath);
 			console.log("ffmpeg path:", this.state.ffmpegPath);
@@ -328,6 +305,17 @@ class YtDownloaderApp {
 		}
 	}
 
+	async _resolveBinaries() {
+		const mock = window.electronAPI.isTest && window.__mockYtDlp;
+		const [ytDlpPath, ffmpegPath, jsRuntimePath] = mock
+			? ["mock-ytdlp", "ffmpeg", ""]
+			: await Promise.all([this._findOrDownloadYtDlp(), findFfmpeg(), getJsRuntimePath()]);
+		await ensureFfmpegLibsLoadable(ffmpegPath);
+		const ytDlp = mock || YTDlpWrap.new(ytDlpPath);
+		window.AppBinaries = { ytDlpPath, ytDlp, ffmpegPath, jsRuntimePath };
+		Object.assign(this.state, window.AppBinaries);
+	}
+
 	/**
 	 * Dynamically re-resolves binary paths (yt-dlp, ffmpeg) in-memory
 	 * without requiring an application window reload.
@@ -339,38 +327,7 @@ class YtDownloaderApp {
 
 		this._reloadingBinariesPromise = (async () => {
 			try {
-				const isTestMode = Boolean(
-					window.electronAPI && window.electronAPI.isTest,
-				);
-				const mockYtDlp = isTestMode ? window.__mockYtDlp : null;
-
-				const ytDlpPath = mockYtDlp
-					? "mock-ytdlp"
-					: await this._findOrDownloadYtDlp();
-				const ytDlp = mockYtDlp || YTDlpWrap.new(ytDlpPath);
-
-				const ffmpegPath = mockYtDlp
-					? "ffmpeg"
-					: await findFfmpeg();
-				ensureFfmpegLibsLoadable(ffmpegPath);
-
-				const jsRuntimePath = mockYtDlp
-					? ""
-					: await getJsRuntimePath();
-
-				// Atomic update of state once all resolvers complete
-				this.state.ytDlpPath = ytDlpPath;
-				this.state.ytDlp = ytDlp;
-				this.state.ffmpegPath = ffmpegPath;
-				this.state.jsRuntimePath = jsRuntimePath;
-
-				window.AppBinaries = {
-					ytDlpPath: this.state.ytDlpPath,
-					ytDlp: this.state.ytDlp,
-					ffmpegPath: this.state.ffmpegPath,
-					jsRuntimePath: this.state.jsRuntimePath,
-				};
-
+				await this._resolveBinaries();
 				console.log(
 					"Re-resolved binary paths in-memory:",
 					window.AppBinaries,
@@ -390,13 +347,13 @@ class YtDownloaderApp {
 	/**
 	 * Sets up the application's hidden directory and the default download directory.
 	 */
-	_setupDirectories() {
+	async _setupDirectories() {
 		const userHomeDir = homedir();
 		const hiddenDir = join(userHomeDir, ".ytDownloader");
 
-		if (!existsSync(hiddenDir)) {
+		if (!await canAccessPath(hiddenDir)) {
 			try {
-				mkdirSync(hiddenDir, {recursive: true});
+				await promises.mkdir(hiddenDir, {recursive: true});
 			} catch (error) {
 				console.log(error);
 			}
@@ -405,9 +362,7 @@ class YtDownloaderApp {
 		let defaultDownloadDir = join(userHomeDir, "Downloads");
 		if (platform() === "linux") {
 			try {
-				const xdgDownloadDir = execSync("xdg-user-dir DOWNLOAD")
-					.toString()
-					.trim();
+				const xdgDownloadDir = await firstOutputLine("xdg-user-dir DOWNLOAD");
 				if (xdgDownloadDir) {
 					defaultDownloadDir = xdgDownloadDir;
 				}
@@ -419,30 +374,22 @@ class YtDownloaderApp {
 		const savedPath = localStorage.getItem(
 			CONSTANTS.LOCAL_STORAGE_KEYS.DOWNLOAD_PATH,
 		);
-		if (savedPath) {
-			try {
-				accessSync(savedPath, constants.W_OK);
-				this.state.downloadDir = savedPath;
-			} catch {
-				console.warn(
-					`Cannot write to saved path "${savedPath}". Falling back to default.`,
-				);
-				this.state.downloadDir = defaultDownloadDir;
-				localStorage.setItem(
-					CONSTANTS.LOCAL_STORAGE_KEYS.DOWNLOAD_PATH,
-					defaultDownloadDir,
-				);
-			}
+		if (savedPath && await canAccessPath(savedPath, constants.W_OK)) {
+			this.state.downloadDir = savedPath;
 		} else {
 			this.state.downloadDir = defaultDownloadDir;
+			if (savedPath) {
+				console.warn("Cannot write to saved path. Falling back to default.");
+				localStorage.setItem(CONSTANTS.LOCAL_STORAGE_KEYS.DOWNLOAD_PATH, defaultDownloadDir);
+			}
 		}
 
 		const pathEl = $(CONSTANTS.DOM_IDS.PATH_DISPLAY);
 		if (pathEl) pathEl.textContent = this.state.downloadDir;
 		this._updateHomePathDisplay();
 
-		if (!existsSync(this.state.downloadDir)) {
-			mkdirSync(this.state.downloadDir, {recursive: true});
+		if (!await canAccessPath(this.state.downloadDir)) {
+			await promises.mkdir(this.state.downloadDir, {recursive: true});
 		}
 	}
 
@@ -767,14 +714,6 @@ class YtDownloaderApp {
 	}
 
 	/**
-	 * Waits for the i18n module to load and then translates the static page content.
-	 */
-	async _initializeTranslations() {
-		await window.i18nReady;
-		window.i18n?.translatePage();
-	}
-
-	/**
 	 * Locates the yt-dlp executable path from various sources or downloads it.
 	 * @returns {Promise<string>} A promise that resolves with the path to yt-dlp.
 	 */
@@ -789,12 +728,12 @@ class YtDownloaderApp {
 		let executablePath = env?.YTDOWNLOADER_YTDLP_PATH;
 		let missingCustomPath = null;
 
-		if (executablePath && !existsSync(executablePath)) {
+		if (executablePath && !await canAccessPath(executablePath)) {
 			throw new Error("YTDOWNLOADER_YTDLP_PATH is set, but no file exists there.");
 		}
 
 		if (!executablePath && source === CONSTANTS.YT_DLP_SOURCE.CUSTOM) {
-			if (customPath && existsSync(customPath)) {
+			if (customPath && await canAccessPath(customPath)) {
 				executablePath = customPath;
 			} else {
 				missingCustomPath = customPath || "";
@@ -803,7 +742,7 @@ class YtDownloaderApp {
 
 		if (!executablePath && source === CONSTANTS.YT_DLP_SOURCE.SYSTEM) {
 			const systemPath = await findSystemYtDlp();
-			if (systemPath && existsSync(systemPath)) executablePath = systemPath;
+			if (systemPath && await canAccessPath(systemPath)) executablePath = systemPath;
 		}
 
 		// Keep Homebrew as the default on macOS and as a fallback for System.
@@ -813,8 +752,12 @@ class YtDownloaderApp {
 			source !== CONSTANTS.YT_DLP_SOURCE.BUNDLED &&
 			source !== CONSTANTS.YT_DLP_SOURCE.CUSTOM
 		) {
-			executablePath = ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp"]
-				.find((path) => existsSync(path));
+			for (const path of ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp"]) {
+				if (await canAccessPath(path)) {
+					executablePath = path;
+					break;
+				}
+			}
 			if (!executablePath && source !== CONSTANTS.YT_DLP_SOURCE.SYSTEM) {
 				$(CONSTANTS.DOM_IDS.POPUP_BOX_MAC).style.display = "block";
 				console.warn("Homebrew yt-dlp not found. Prompting user.");
@@ -952,6 +895,7 @@ class YtDownloaderApp {
 				notice.hidden = true;
 				this.state.isUpdatingYtDlp = false;
 				releaseWaiters();
+				if (succeeded) window.dispatchEvent(new Event("ytdownloader-ytdlp-updated"));
 				this._showPopup(i18n.__(succeeded ? "updatedYtdlp" : "updateError"), !succeeded);
 				for (const job of this.state.downloadQueue) {
 					const status = $(job.queueId + "_status");
@@ -1009,7 +953,7 @@ class YtDownloaderApp {
 	 */
 	async ensureYtDlpBinary(defaultYtDlpPath, missingCustomPath = null) {
 		const replacingCustomPath = missingCustomPath !== null;
-		if (!replacingCustomPath && existsSync(defaultYtDlpPath)) {
+		if (!replacingCustomPath && await canAccessPath(defaultYtDlpPath)) {
 			return { executablePath: defaultYtDlpPath, isManaged: true };
 		}
 
@@ -1031,7 +975,7 @@ class YtDownloaderApp {
 
 		const tryDownload = async () => {
 			const hiddenDir = dirname(defaultYtDlpPath);
-			mkdirSync(hiddenDir, { recursive: true });
+			await promises.mkdir(hiddenDir, { recursive: true });
 			const preferredChannel =
 				localStorage.getItem("ytdlpChannel") || "nightly";
 			const channelsToTry = [

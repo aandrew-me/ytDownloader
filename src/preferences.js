@@ -27,6 +27,7 @@ function initPreferencesUI() {
 			button.classList.add("active");
 			const targetTab = getId(`${button.dataset.tab}Tab`);
 			if (targetTab) targetTab.classList.add("active");
+			if (button.dataset.tab === "dependencies") initDependenciesTab();
 		});
 	});
 
@@ -95,6 +96,7 @@ function initPreferencesUI() {
 					}
 
 					if (visibleChildrenCount > 0 || headerMatches) {
+						if (section.matches(".dep-card")) initDependenciesTab();
 						section.classList.remove("item-hidden");
 					} else {
 						section.classList.add("item-hidden");
@@ -116,52 +118,7 @@ function initPreferencesUI() {
 	}
 }
 
-// Handle Layout Direction
-function updateDirectionality() {
-	let isRtl = localStorage.getItem("rightToLeft");
-	const currentLocale = localStorage.getItem("locale") || "";
-	const rtlLocales = ["fa", "ar", "fa-IR", "ar-SA"];
-
-	if (isRtl === null && rtlLocales.includes(currentLocale)) {
-		isRtl = "true";
-		localStorage.setItem("rightToLeft", "true");
-	}
-
-	if (isRtl === "true") {
-		document.body.classList.add("rtl");
-	} else {
-		document.body.classList.remove("rtl");
-	}
-}
-
 function initPreferences() {
-	updateDirectionality();
-
-	// Check yt-dlp version
-	const ytdlpPath = localStorage.getItem("ytdlp");
-	if (ytdlpPath) {
-		exec(`"${ytdlpPath}" --version`, (error, stdout, _stderr) => {
-			if (!error) {
-				const version = stdout.trim();
-				if (getId("ytDlpVersion")) getId("ytDlpVersion").textContent = version;
-				if (getId("ytDlpPath")) getId("ytDlpPath").textContent = ytdlpPath;
-			}
-		});
-	} else if (platform) {
-		const cmd = platform() === "win32" ? "where yt-dlp" : "which yt-dlp";
-		exec(cmd, (err, stdout) => {
-			if (!err && stdout) {
-				const systemPath = stdout.trim().split("\n")[0];
-				exec(`"${systemPath}" --version`, (error, out) => {
-					if (!error) {
-						if (getId("ytDlpVersion")) getId("ytDlpVersion").textContent = out.trim();
-						if (getId("ytDlpPath")) getId("ytDlpPath").textContent = systemPath;
-					}
-				});
-			}
-		});
-	}
-
 	let downloadPath =
 		localStorage.getItem("downloadPath") || (homedir ? join(homedir(), "Downloads") : "");
 	const updateAllPathDisplays = (pathVal) => {
@@ -205,7 +162,6 @@ function initPreferences() {
 			if (window.i18n && typeof window.i18n.setLocale === "function") {
 				await window.i18n.setLocale(chosenLang);
 			}
-			updateDirectionality();
 		};
 		langSelectEl.addEventListener("change", updateLang);
 		langSelectEl.addEventListener("input", updateLang);
@@ -1222,8 +1178,6 @@ function initPreferences() {
 	}
 
 	window.__setUpdateStatus = setUpdateStatus;
-
-	initDependenciesTab();
 }
 
 let depsTabInitialized = false;
@@ -1231,6 +1185,8 @@ let refreshDependenciesLabels = () => {};
 let refreshSystemProxyDisplay = () => {};
 
 function initDependenciesTab() {
+	if (depsTabInitialized) return;
+	depsTabInitialized = true;
 	const depYtdlpSource = getId("depYtdlpSource");
 	const depYtdlpChannel = getId("depYtdlpChannel");
 	const depYtdlpChannelBox = getId("depYtdlpChannelBox");
@@ -1259,6 +1215,7 @@ function initDependenciesTab() {
 	const isTestMode = window.electronAPI && window.electronAPI.isTest;
 
 	let ytdlpVersionRequest = 0;
+	let ffmpegVersionRequest = 0;
 	async function checkYtdlp() {
 		const request = ++ytdlpVersionRequest;
 		const source = depYtdlpSource ? depYtdlpSource.value : currentYtdlpSource;
@@ -1312,6 +1269,7 @@ function initDependenciesTab() {
 	}
 
 	function checkFfmpegAndFfprobe() {
+		const request = ++ffmpegVersionRequest;
 		const source = depFfmpegSource ? depFfmpegSource.value : currentFfmpegSource;
 
 		const ffmpegVerEl = getId("depFfmpegVersion");
@@ -1319,6 +1277,7 @@ function initDependenciesTab() {
 		const ffmpegPathEl = getId("depFfmpegPath");
 
 		const setFfmpegUI = (ver, p, isErr) => {
+			if (request !== ffmpegVersionRequest) return;
 			if (ffmpegVerEl) {
 				ffmpegVerEl.textContent = ver;
 				ffmpegVerEl.style.color = isErr ? "var(--red, #ff5555)" : "";
@@ -1326,6 +1285,7 @@ function initDependenciesTab() {
 			if (ffmpegPathEl) ffmpegPathEl.textContent = p;
 		};
 		const setFfprobeUI = (ver, isErr) => {
+			if (request !== ffmpegVersionRequest) return;
 			if (ffprobeVerEl) {
 				ffprobeVerEl.textContent = ver;
 				ffprobeVerEl.style.color = isErr ? "var(--red, #ff5555)" : "";
@@ -1483,12 +1443,6 @@ function initDependenciesTab() {
 		checkJsRuntime();
 	};
 
-	if (depsTabInitialized) {
-		refreshDependenciesLabels();
-		return;
-	}
-	depsTabInitialized = true;
-
 	if (depYtdlpSource) {
 		const refreshYtdlpSource = () => {
 			const source = localStorage.getItem("ytdlpSource");
@@ -1499,6 +1453,7 @@ function initDependenciesTab() {
 		};
 
 		window.addEventListener("ytdownloader-ytdlp-source-changed", refreshYtdlpSource);
+		window.addEventListener("ytdownloader-ytdlp-updated", checkYtdlp);
 
 		depYtdlpSource.addEventListener("change", () => {
 			localStorage.setItem("ytdlpSource", depYtdlpSource.value);
@@ -1633,9 +1588,6 @@ if (document.readyState === "loading") {
 }
 
 document.addEventListener("translations-loaded", () => {
-	if (window.i18n && typeof window.i18n.translatePage === "function") {
-		window.i18n.translatePage();
-	}
 	refreshDependenciesLabels();
 	refreshSystemProxyDisplay();
 	const cookieContainer = getId("cookieBlocksContainer");

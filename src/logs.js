@@ -286,7 +286,10 @@ if (typeof window !== "undefined") {
 			.catch(() => {});
 	}
 
-	document.addEventListener("DOMContentLoaded", () => {
+	window.initLogsUI = () => {
+		document.getElementById("view-logs").addEventListener("view-hidden", () => {
+			document.getElementById("logsConsole").replaceChildren();
+		});
 		document.getElementById("reportIssueBtn")?.addEventListener("click", async () => {
 			const diag = getSystemDiagnostics();
 			const fullReport = buildIssueMarkdown(diag, logBuffer);
@@ -337,6 +340,5 @@ if (typeof window !== "undefined") {
 				updateLogsUI();
 			}
 		});
-	});
+	};
 }
-

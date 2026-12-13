@@ -62,6 +62,15 @@ test.describe("buildCodecFilter", () => {
 });
 
 test.describe("getJsRuntimePath macOS", () => {
+	function mockPaths(exists) {
+		return {
+			async invoke(channel, path) {
+				expect(channel).toBe("access-path");
+				return exists(path);
+			},
+		};
+	}
+
 	test("resolves deno if present on macOS", async () => {
 		const originalWindow = global.window;
 		global.window = {
@@ -72,9 +81,7 @@ test.describe("getJsRuntimePath macOS", () => {
 				windowsStore: false,
 				homedir: () => "/Users/test",
 				join: (...parts) => parts.join("/"),
-				fs: {
-					existsSync: (p) => p === "/opt/homebrew/bin/deno",
-				},
+				ipcRenderer: mockPaths((p) => p === "/opt/homebrew/bin/deno"),
 			},
 		};
 		try {
@@ -94,9 +101,7 @@ test.describe("getJsRuntimePath macOS", () => {
 				windowsStore: false,
 				homedir: () => "/Users/test",
 				join: (...parts) => parts.join("/"),
-				fs: {
-					existsSync: (p) => p === "/usr/local/bin/node",
-				},
+				ipcRenderer: mockPaths((p) => p === "/usr/local/bin/node"),
 			},
 		};
 		try {
@@ -116,9 +121,7 @@ test.describe("getJsRuntimePath macOS", () => {
 				windowsStore: false,
 				homedir: () => "/Users/test",
 				join: (...parts) => parts.join("/"),
-				fs: {
-					existsSync: (p) => p === "/Users/test/.deno/bin/deno",
-				},
+				ipcRenderer: mockPaths((p) => p === "/Users/test/.deno/bin/deno"),
 			},
 		};
 		try {
@@ -128,7 +131,7 @@ test.describe("getJsRuntimePath macOS", () => {
 		}
 	});
 
-	test("resolves runtime via execSync command -v fallback if not in standard locations", async () => {
+	test("resolves runtime via asynchronous command -v fallback if not in standard locations", async () => {
 		const originalWindow = global.window;
 		global.window = {
 			electronAPI: {
@@ -138,10 +141,8 @@ test.describe("getJsRuntimePath macOS", () => {
 				windowsStore: false,
 				homedir: () => "/Users/test",
 				join: (...parts) => parts.join("/"),
-				fs: {
-					existsSync: (p) => p === "/custom/path/deno",
-				},
-				execSync: (cmd) => (cmd.includes("deno") ? "/custom/path/deno\n" : ""),
+				ipcRenderer: mockPaths((p) => p === "/custom/path/deno"),
+				exec: (cmd, options, done) => done(null, cmd.includes("deno") ? "/custom/path/deno\n" : ""),
 			},
 		};
 		try {
@@ -162,9 +163,7 @@ test.describe("getJsRuntimePath macOS", () => {
 				homedir: () => "C:\\Users\\test",
 				execPath: "C:\\app\\YTDownloader.exe",
 				join: (...parts) => parts.join("\\"),
-				fs: {
-					existsSync: (p) => p === "C:\\app\\YTDownloader.exe",
-				},
+				ipcRenderer: mockPaths((p) => p === "C:\\app\\YTDownloader.exe"),
 			},
 		};
 		try {
@@ -185,12 +184,10 @@ test.describe("getJsRuntimePath macOS", () => {
 				homedir: () => "/Users/test",
 				execPath: "/Applications/YTDownloader.app/Contents/MacOS/YTDownloader",
 				join: (...parts) => parts.join("/"),
-				fs: {
-					existsSync: (p) =>
+				ipcRenderer: mockPaths((p) =>
 						p === "/Applications/YTDownloader.app/Contents/MacOS/YTDownloader" ||
 						p === "/opt/homebrew/bin/deno" ||
-						p === "/usr/local/bin/node",
-				},
+						p === "/usr/local/bin/node"),
 			},
 		};
 		try {

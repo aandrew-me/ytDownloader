@@ -180,7 +180,6 @@ function createWindow() {
 			sandbox: false,
 			preload: path.join(__dirname, "preload.js"),
 			spellcheck: false,
-			backgroundThrottling: false,
 		},
 	});
 
@@ -197,6 +196,10 @@ function createWindow() {
 
 	// On Windows, maximize() shows the window. Keep it transparent while the page lays out at full size.
 	if (maximizeBeforeLoad) appState.mainWindow.maximize();
+	const contents = appState.mainWindow.webContents;
+	contents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
+		if (isMainFrame && !isSameDocument) contents.setBackgroundThrottling(true);
+	});
 	appState.mainWindow.loadFile("html/index.html");
 
 	const saveBounds = () => {
@@ -374,6 +377,20 @@ function configureAutoUpdaterChannel(channel = "stable") {
 }
 
 function registerIpcHandlers() {
+	// Reuse the main process filesystem pool for startup probes.
+	ipcMain.handle("access-path", ({ sender }, file, mode) => {
+		if (sender !== appState.mainWindow?.webContents || typeof file !== "string") {
+			throw new Error("Invalid file access request");
+		}
+		return fs.access(file, mode).then(() => true, () => false);
+	});
+
+	ipcMain.on("worker-activity", ({ sender }, busy) => {
+		if (sender === appState.mainWindow?.webContents) {
+			sender.setBackgroundThrottling(!busy);
+		}
+	});
+
 	let automaticUpdateTimer;
 
 	ipcMain.on("set-window-background", (event, color) => {
@@ -443,7 +460,7 @@ function registerIpcHandlers() {
 	});
 
 	ipcMain.on("get-version", (event) => {
-		event.sender.send("version", app.getVersion());
+		event.sender.send("version", app.isPackaged ? app.getVersion() : require("./package.json").version);
 	});
 
 	ipcMain.on("show-file", async (_event, fullPath) => {
