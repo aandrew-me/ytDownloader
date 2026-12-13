@@ -97,6 +97,7 @@ interface ElectronAPI {
     readdirSync(path: string, options?: any): string[];
     statSync(path: string): Stats;
     lstatSync(path: string): Stats;
+    realpathSync(path: string): string;
     execSync(command: string, options?: any): Buffer | string;
     spawn(command: string, args?: string[], options?: any): SpawnChildWrapper;
     spawnSync(command: string, args?: string[], options?: any): SpawnSyncReturns<Buffer>;

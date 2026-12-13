@@ -11,6 +11,54 @@ export function getId(id) {
 	return document.getElementById(id);
 }
 
+export async function getYtDlpVersion(executablePath) {
+	try {
+		const child = window.electronAPI.spawn(executablePath, ["--version"], {
+			timeout: 3500,
+			killSignal: "SIGKILL",
+			stdio: ["ignore", "pipe", "ignore"],
+			windowsHide: true,
+		});
+		const version = await new Promise((resolve, reject) => {
+			let output = "";
+			child.stdout.on("data", (chunk) => {
+				if (output.length <= 1024 * 1024) output += chunk;
+			});
+			child.once("error", reject);
+			child.once("close", (code) => {
+				resolve(code === 0 && output.length <= 1024 * 1024 ? output.trim() : "");
+			});
+		});
+		return /^\d{4}\.\d{2}\.\d{2}/.test(version) ? version : "";
+	} catch (error) {
+		console.warn("Could not read the yt-dlp version:", error);
+		return "";
+	}
+}
+
+export function findSystemYtDlp() {
+	const { exec, platform } = window.electronAPI;
+	const command = platform() === "win32" ? "where yt-dlp" : "command -v yt-dlp";
+	return new Promise((resolve) => {
+		exec(command, { timeout: 3500, windowsHide: true }, (error, stdout) => {
+			resolve(error ? "" : stdout.split(/\r?\n/)[0].trim());
+		});
+	});
+}
+
+export async function selectCustomYtDlp(showInvalidSelection) {
+	const executablePath = await window.electronAPI.ipcRenderer.invoke("select-ytdlp-file");
+	if (!executablePath) return null;
+	if (!(await getYtDlpVersion(executablePath))) {
+		showInvalidSelection();
+		return null;
+	}
+
+	localStorage.setItem("ytdlpCustomPath", executablePath);
+	localStorage.setItem("ytdlpSource", "custom");
+	return executablePath;
+}
+
 /**
  * Escapes unsafe HTML characters in a string
  * @param {string} str
