@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "क्या आप वाकई इस आइटम को इतिहास से हटाना चाहते हैं?",
 	"confirmClearAllHistory": "क्या आप वाकई सभी डाउनलोड इतिहास साफ़ करना चाहते हैं? यह पूर्ववत नहीं किया जा सकता!",
 	"fileDoesNotExist": "फ़ाइल अब मौजूद नहीं है",
+	"waitingForYtdlpUpdate": "yt-dlp के अपडेट की प्रतीक्षा है…",
 	"updatingYtdlp": "yt-dlp अपडेट किया जा रहा है",
 	"updatedYtdlp": "yt-dlp अपडेट हो गया",
 	"ytDlpUpdateRequired": "यदि yt-dlp अपडेट हो रहा है, तो प्रक्रिया समाप्त होने तक प्रतीक्षा करें। यदि आपने खुद yt-dlp इंस्टॉल किया है, तो कृपया इसे अपडेट करें।",

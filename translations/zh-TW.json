@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "您確定要從紀錄中刪除此項目嗎？",
 	"confirmClearAllHistory": "您確定要清除所有下載紀錄嗎？此操作無法復原！",
 	"fileDoesNotExist": "檔案已不存在",
+	"waitingForYtdlpUpdate": "正在等待 yt-dlp 更新…",
 	"updatingYtdlp": "正在更新 yt-dlp",
 	"updatedYtdlp": "已更新 yt-dlp",
 	"ytDlpUpdateRequired": "如果 yt-dlp 正在更新，請等待更新完成。如果您是自行安裝 yt-dlp，請手動更新。",

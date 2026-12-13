@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Ви впевнені, що хочете видалити цей елемент з історії?",
 	"confirmClearAllHistory": "Ви впевнені, що хочете очистити всю історію завантажень? Цю дію не можна скасувати!",
 	"fileDoesNotExist": "Файл більше не існує",
+	"waitingForYtdlpUpdate": "Очікування оновлення yt-dlp…",
 	"updatingYtdlp": "Оновлення yt-dlp",
 	"updatedYtdlp": "Оновлено yt-dlp",
 	"ytDlpUpdateRequired": "Якщо yt-dlp оновлюється, зачекайте поки оновлення завершиться. Якщо встановлено yt-dlp самостійно, будь ласка, оновіть його.",

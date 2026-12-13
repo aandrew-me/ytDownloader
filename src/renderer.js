@@ -191,6 +191,7 @@ const CONSTANTS = {
 
 class YtDownloaderApp {
 	constructor() {
+		this.activeSearches = 0;
 		this.state = {
 			ytDlp: null,
 			ytDlpPath: "",
@@ -879,10 +880,47 @@ class YtDownloaderApp {
 		}
 	}
 
-	/**
-	 * yt-dlp background update
-	 */
+	_canWriteYtDlpUpdate(executablePath) {
+		try {
+			const targetPath = realpathSync(executablePath);
+			accessSync(targetPath, constants.W_OK);
+			// Self-update replaces the executable, so its directory must also be writable.
+			accessSync(dirname(targetPath), constants.W_OK);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	async waitForYtDlpUpdate(label, signal) {
+		if (!this.state.isUpdatingYtDlp) return;
+		const originalText = label?.textContent;
+		const waitingText = i18n.__("waitingForYtdlpUpdate");
+		if (label) label.textContent = waitingText;
+		const resetLabel = () => {
+			if (label?.textContent === waitingText) label.textContent = originalText;
+		};
+		signal?.addEventListener("abort", resetLabel, { once: true });
+		await this.updateFinished;
+		signal?.removeEventListener("abort", resetLabel);
+		if (!signal?.aborted) resetLabel();
+	}
+
 	_runBackgroundUpdate(executablePath, isManaged) {
+		clearTimeout(this.deferredUpdate);
+		if (this.updateProcessPath === executablePath) return;
+		const playlist = window.playlistDownloader;
+		if (
+			this.updateProcessPath || this.state.currentDownloads || this.state.isBatchRunning ||
+			this.state.isFetchingInfo || this.activeSearches || playlist?.state.isDownloading ||
+			playlist?.selectiveState.isDownloading || playlist?.selectiveState.isFetching
+		) {
+			this.deferredUpdate = setTimeout(() => {
+				this._runBackgroundUpdate(executablePath, isManaged);
+			}, 1000);
+			return;
+		}
+
 		try {
 			const spawnFn =
 				window.electronAPI?.isTest && window.__mockSpawn
@@ -890,74 +928,71 @@ class YtDownloaderApp {
 					: spawn;
 
 			const brewExecutable = isManaged ? "" : this._findYtDlpBrew(executablePath);
+			if (!isManaged && !brewExecutable && !this._canWriteYtDlpUpdate(executablePath)) {
+				console.log("Skipping yt-dlp self-update because the executable or its directory is not writable:", executablePath);
+				return;
+			}
 			const releaseChannel = localStorage.getItem("ytdlpChannel") || "nightly";
 			const updateProc = brewExecutable
 				? spawnFn(brewExecutable, ["upgrade", "yt-dlp"])
 				: spawnFn(executablePath, isManaged ? ["--update-to", releaseChannel] : ["--update"]);
 
-			let stdoutBuffer = "";
-			let hasStartedUpdate = false;
-			let didUpdate = false;
+			this.updateProcessPath = executablePath;
+			const notice = $("ytDlpUpdateNotice");
+			const progress = $("ytDlpUpdateProgress");
+			let releaseWaiters;
 			let finished = false;
-
-			const startUpdating = () => {
-				if (hasStartedUpdate || finished) return;
-				hasStartedUpdate = true;
-				this.state.isUpdatingYtDlp = true;
-				this._setBlockingPopup(true, i18n.__("updatingYtdlp"));
-			};
 
 			const finishUpdating = (succeeded) => {
 				if (finished) return;
 				finished = true;
-				if (hasStartedUpdate) {
-					this.state.isUpdatingYtDlp = false;
-					this._setBlockingPopup(false);
-					this._showPopup(
-						i18n.__(succeeded ? "updatedYtdlp" : "updateError"),
-						!succeeded,
-					);
+				this.updateProcessPath = null;
+				if (!releaseWaiters) return;
+
+				notice.hidden = true;
+				this.state.isUpdatingYtDlp = false;
+				releaseWaiters();
+				this._showPopup(i18n.__(succeeded ? "updatedYtdlp" : "updateError"), !succeeded);
+				for (const job of this.state.downloadQueue) {
+					const status = $(job.queueId + "_status");
+					if (status) status.textContent = i18n.__("queued");
 				}
+				this._processQueue();
 			};
 
+			const watchOutput = (stream) => {
+				let buffer = "";
+				stream?.on("data", (chunk) => {
+					console.log("yt-dlp update:", chunk.toString());
+					if (finished) return;
+					buffer = (buffer + chunk).slice(-4096);
+					const started = brewExecutable
+						? /==> (downloading|upgrading)/i.test(buffer)
+						: /updating to/i.test(buffer);
+					if (started && !releaseWaiters) {
+						this.updateFinished = new Promise((resolve) => { releaseWaiters = resolve; });
+						this.state.isUpdatingYtDlp = true;
+						progress.removeAttribute("value");
+						$("ytDlpUpdatePercent").textContent = "";
+						notice.hidden = false;
+					}
+					if (!releaseWaiters) return;
+					const percent = Array.from(buffer.matchAll(/(\d+(?:\.\d+)?)\s*%/g)).at(-1);
+					if (percent && Number(percent[1]) <= 100) {
+						progress.value = Number(percent[1]);
+						$("ytDlpUpdatePercent").textContent = percent[1] + "%";
+						buffer = buffer.slice(percent.index + percent[0].length);
+					}
+				});
+			};
+
+			watchOutput(updateProc.stdout);
+			watchOutput(updateProc.stderr);
 			updateProc.on("error", (err) => {
 				console.error("Failed to run background yt-dlp update:", err);
 				finishUpdating(false);
 			});
-
-			updateProc.stdout?.on("data", (data) => {
-				const output = data.toString();
-				stdoutBuffer += output;
-				console.log(
-					brewExecutable ? "yt-dlp brew update:" : "yt-dlp update check:",
-					output,
-				);
-
-				const lower = stdoutBuffer.toLowerCase();
-				if (brewExecutable) {
-					if (
-						lower.includes("==> downloading") ||
-						lower.includes("==> upgrading")
-					) {
-						startUpdating();
-					}
-				} else {
-					if (lower.includes("updating to")) {
-						startUpdating();
-					}
-					if (lower.includes("updated yt-dlp to")) {
-						didUpdate = true;
-					}
-				}
-			});
-
-			updateProc.stderr?.on("data", (data) => {
-				console.log("yt-dlp update:", data.toString());
-			});
-
-			updateProc.on("close", (code) => {
-				finishUpdating(brewExecutable ? code === 0 : didUpdate || code === 0);
-			});
+			updateProc.on("close", (code) => finishUpdating(code === 0));
 		} catch (err) {
 			console.warn("Error initiating background update:", err);
 		}
@@ -1404,25 +1439,6 @@ class YtDownloaderApp {
 				}
 			},
 		);
-		document.addEventListener(
-			"keydown",
-			(event) => {
-				if (!this.state.isUpdatingYtDlp) return;
-				const key = event.key?.toLowerCase();
-				if (
-					key === "tab" ||
-					key === "enter" ||
-					key === " " ||
-					key === "escape" ||
-					((event.ctrlKey || (event.metaKey && platform() === "darwin")) &&
-						(key === "v" || event.code === "KeyV"))
-				) {
-					event.preventDefault();
-					event.stopPropagation();
-				}
-			},
-			true,
-		);
 		document.addEventListener("keydown", (event) => {
 			const viewHome = document.getElementById("view-home");
 			if (!viewHome || viewHome.classList.contains("hidden")) return;
@@ -1568,7 +1584,6 @@ class YtDownloaderApp {
 	 * @param {string} query The search terms.
 	 */
 	async searchYoutube(query) {
-		if (this.state.isUpdatingYtDlp) return;
 		this._resetUIForNewLink();
 		$(CONSTANTS.DOM_IDS.SEARCH_RESULTS).innerHTML = "";
 
@@ -1576,6 +1591,7 @@ class YtDownloaderApp {
 			document.getElementById("loadingWrapperSearch") ||
 			$(CONSTANTS.DOM_IDS.LOADING_WRAPPER);
 		if (searchLoading) searchLoading.style.display = "flex";
+		this.activeSearches++;
 
 		try {
 			await this._loadSettings("https://youtube.com");
@@ -1597,6 +1613,7 @@ class YtDownloaderApp {
 				`ytsearch12:${query}`,
 			];
 
+			await this.waitForYtDlpUpdate($("processingSearch"));
 			const results = await new Promise((resolve, reject) => {
 				const process = this.state.ytDlp.exec(args, {shell: false});
 				let stdout = "";
@@ -1648,6 +1665,7 @@ class YtDownloaderApp {
 			console.error("Search failed:", error);
 			$(CONSTANTS.DOM_IDS.INCORRECT_MSG).textContent = error.message;
 		} finally {
+			this.activeSearches--;
 			if (searchLoading) searchLoading.style.display = "none";
 			$(CONSTANTS.DOM_IDS.LOADING_WRAPPER).style.display = "none";
 			const pasteBtn = $(CONSTANTS.DOM_IDS.PASTE_URL_BTN);
@@ -1736,7 +1754,6 @@ class YtDownloaderApp {
 	 * Pastes URL from clipboard and initiates fetching video info.
 	 */
 	async pasteAndGetInfo() {
-		if (this.state.isUpdatingYtDlp) return;
 		const pasteBtn = $(CONSTANTS.DOM_IDS.PASTE_URL_BTN);
 		if (pasteBtn && pasteBtn.disabled) return;
 		if (this.state.isFetchingInfo) return;
@@ -1757,7 +1774,6 @@ class YtDownloaderApp {
 	 * @param {boolean} [isFromPaste=false] Whether the request originated from paste button.
 	 */
 	async getInfo(url, isFromPaste = false) {
-		if (this.state.isUpdatingYtDlp) return;
 		const pasteBtn = $(CONSTANTS.DOM_IDS.PASTE_URL_BTN);
 		if (!isFromPaste) {
 			if (pasteBtn && pasteBtn.disabled) return;
@@ -1794,6 +1810,7 @@ class YtDownloaderApp {
 		this.state.videoInfo.url = safeUrl;
 
 		try {
+			await this.waitForYtDlpUpdate($("processing"));
 			const metadata = await this._fetchVideoMetadata(safeUrl);
 			console.log("yt-dlp video info fetched:", {
 				id: metadata.id,
@@ -1939,7 +1956,7 @@ class YtDownloaderApp {
 			customArgs: this._getCustomArgs(),
 		};
 
-		if (this.state.currentDownloads < this.state.maxActiveDownloads) {
+		if (this._canStartDownload()) {
 			this._startDownload(downloadJob);
 		} else {
 			this._queueDownload(downloadJob);
@@ -2437,14 +2454,14 @@ class YtDownloaderApp {
 		}
 
 		if (
-			this.state.currentDownloads < this.state.maxActiveDownloads &&
+			this._canStartDownload() &&
 			!(this._isChapterJob(job) && this._hasActiveChapterJob())
 		) {
 			this._startDownload(job, randomId);
 		} else {
 			const statusEl = $(`${randomId}_status`);
 			if (statusEl) {
-				statusEl.textContent = i18n.__("queued") || "Queued";
+				statusEl.textContent = this._queueStatus();
 			}
 			this.state.downloadQueue.push({...job, queueId: randomId});
 		}
@@ -2553,13 +2570,21 @@ class YtDownloaderApp {
 		);
 	}
 
+	_canStartDownload() {
+		return !this.state.isUpdatingYtDlp && this.state.currentDownloads < this.state.maxActiveDownloads;
+	}
+
+	_queueStatus() {
+		return i18n.__(this.state.isUpdatingYtDlp ? "waitingForYtdlpUpdate" : "queued");
+	}
+
 	/**
 	 * Checks the queue and starts the next download if a slot is available.
 	 */
 	_processQueue() {
-		if (
+		while (
 			this.state.downloadQueue.length > 0 &&
-			this.state.currentDownloads < this.state.maxActiveDownloads
+			this._canStartDownload()
 		) {
 			const hasActiveChapter = this._hasActiveChapterJob();
 			const nextIndex = this.state.downloadQueue.findIndex(
@@ -2573,8 +2598,7 @@ class YtDownloaderApp {
 				if (nextJob.queueId && nextJob.queueId.startsWith("queue_")) {
 					$(nextJob.queueId)?.remove();
 				}
-				this._processQueue();
-				return;
+				continue;
 			}
 
 			if (nextJob.queueId && nextJob.queueId.startsWith("queue_")) {
@@ -3105,13 +3129,13 @@ class YtDownloaderApp {
 				this.state.downloadedItems.delete(randomId);
 				this._updateClearAllButton();
 				if (
-					this.state.currentDownloads < this.state.maxActiveDownloads &&
+					this._canStartDownload() &&
 					!(this._isChapterJob(failedJob) && this._hasActiveChapterJob())
 				) {
 					this._startDownload(failedJob, randomId);
 				} else {
 					if (statusEl) {
-						statusEl.textContent = i18n.__("queued") || "Queued";
+						statusEl.textContent = this._queueStatus();
 						statusEl.classList.remove("status-error");
 						statusEl.onclick = null;
 						statusEl.onkeydown = null;
@@ -3915,7 +3939,7 @@ class YtDownloaderApp {
 			};
 
 			if (
-				this.state.currentDownloads < this.state.maxActiveDownloads &&
+				this._canStartDownload() &&
 				!this._hasActiveChapterJob()
 			) {
 				this._startDownload(chapterJob);
@@ -4077,7 +4101,7 @@ class YtDownloaderApp {
 			customArgs: this._getCustomArgs(),
 		};
 
-		if (this.state.currentDownloads < this.state.maxActiveDownloads) {
+		if (this._canStartDownload()) {
 			this._startDownload(downloadJob);
 		} else {
 			this._queueDownload(downloadJob);
@@ -4315,7 +4339,7 @@ class YtDownloaderApp {
 		const safeChannel = escapeHtml(job.channel || "");
 		const isSafeUrl = this._isSafeWebUrl(job.url);
 		const initialStatus = isQueued
-			? (i18n.__("queued") || "Queued")
+			? this._queueStatus()
 			: (i18n.__("preparing") || "Preparing...");
 
 		const itemHTML = `
@@ -5230,6 +5254,8 @@ class YtDownloaderApp {
 
 		this.state.isBatchRunning = true;
 		this.state.isBatchCancelled = false;
+		this.batchController = new AbortController();
+		const { signal } = this.batchController;
 
 		const startBtn = document.getElementById("startBatchBtn");
 		const stopBtn = document.getElementById("stopBatchBtn");
@@ -5242,7 +5268,7 @@ class YtDownloaderApp {
 
 		try {
 			for (const url of urls) {
-				if (this.state.isBatchCancelled) {
+				if (signal.aborted) {
 					console.log("Batch process cancelled by user.");
 					break;
 				}
@@ -5253,6 +5279,8 @@ class YtDownloaderApp {
 				let duration = null;
 
 				try {
+					await this.waitForYtDlpUpdate($("batchUpdateWait"), signal);
+					if (signal.aborted) break;
 					const meta = await this._fetchVideoMetadata(url);
 					if (meta && meta.title) title = meta.title;
 					if (meta && meta.thumbnail) thumbnail = meta.thumbnail;
@@ -5267,7 +5295,7 @@ class YtDownloaderApp {
 					);
 				}
 
-				if (this.state.isBatchCancelled) break;
+				if (signal.aborted) break;
 
 				const preset = this.state.batchPreset;
 				const downloadJob = {
@@ -5305,7 +5333,7 @@ class YtDownloaderApp {
 				};
 
 				if (
-					this.state.currentDownloads < this.state.maxActiveDownloads
+					this._canStartDownload()
 				) {
 					this._startDownload(downloadJob);
 				} else {
@@ -5317,12 +5345,12 @@ class YtDownloaderApp {
 		} catch (err) {
 			console.error("Batch download error:", err);
 		} finally {
-			this.state.isBatchRunning = false;
-			if (startBtn) startBtn.style.display = "inline-flex";
-			if (stopBtn) stopBtn.style.display = "none";
-			if (textarea) {
-				textarea.disabled = false;
-				if (!this.state.isBatchCancelled) {
+			if (!signal.aborted) {
+				this.state.isBatchRunning = false;
+				if (startBtn) startBtn.style.display = "inline-flex";
+				if (stopBtn) stopBtn.style.display = "none";
+				if (textarea) {
+					textarea.disabled = false;
 					textarea.value = "";
 				}
 			}
@@ -5334,6 +5362,7 @@ class YtDownloaderApp {
 	 * Stops the active batch download process.
 	 */
 	_stopBatchDownloads() {
+		this.batchController?.abort();
 		this.state.isBatchCancelled = true;
 		this.state.isBatchRunning = false;
 

@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Sind Sie sicher, dass Sie dieses Element aus dem Verlauf löschen möchten?",
 	"confirmClearAllHistory": "Sind Sie sicher, dass Sie den gesamten Downloadverlauf löschen möchten? Dies kann nicht rückgängig gemacht werden!",
 	"fileDoesNotExist": "Datei existiert nicht mehr",
+	"waitingForYtdlpUpdate": "Warten auf das yt-dlp-Update…",
 	"updatingYtdlp": "Aktualisiere yt-dlp",
 	"updatedYtdlp": "Aktualisierte yt-dlp",
 	"ytDlpUpdateRequired": "Wenn yt-dlp aktualisiert wird, warten Sie, bis die Aktualisierung abgeschlossen ist. Wenn Sie yt-dlp selbst installiert haben, aktualisieren Sie es bitte.",

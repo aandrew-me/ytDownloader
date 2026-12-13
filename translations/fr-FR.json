@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Êtes-vous sûr de vouloir supprimer cet élément de l'historique ?",
 	"confirmClearAllHistory": "Êtes-vous sûr de vouloir effacer tout l'historique de téléchargement ? Cette action est irréversible !",
 	"fileDoesNotExist": "Le fichier n'existe plus",
+	"waitingForYtdlpUpdate": "En attente de la mise à jour de yt-dlp…",
 	"updatingYtdlp": "Mise à jour de yt-dlp",
 	"updatedYtdlp": "yt-dlp mis à jour",
 	"ytDlpUpdateRequired": "Si yt-dlp est en cours de mise à jour, attendez que la mise à jour se termine. Si vous avez installé yt-dlp vous-même, veuillez le mettre à jour.",

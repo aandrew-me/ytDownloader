@@ -586,6 +586,7 @@ const playlistDownloader = {
 		}
 
 		try {
+			await window.app.waitForYtDlpUpdate(getId("processingPlaylistSelective"));
 			const proc = wrap.exec(args, { shell: false });
 			let stdout = "";
 			let stderr = "";
@@ -906,6 +907,7 @@ const playlistDownloader = {
 		this.selectiveState.isDownloading = true;
 		this.selectiveState.isCancelled = false;
 		this.selectiveState.activeControllers = [];
+		const controllers = this.selectiveState.activeControllers;
 
 		if (this.ui.selectiveDownloadBtn) this.ui.selectiveDownloadBtn.style.display = "none";
 		if (this.ui.selectiveStopBtn) this.ui.selectiveStopBtn.style.display = "inline-flex";
@@ -937,6 +939,12 @@ const playlistDownloader = {
 		this.selectiveState.totalCount = totalSelected;
 		this.selectiveState.completedCount = 0;
 		this.updateSelectiveOverallProgress(0, totalSelected);
+		if (controllers !== this.selectiveState.activeControllers) return;
+		const updateWait = new AbortController();
+		controllers.push(updateWait);
+		await window.app.waitForYtDlpUpdate(this.ui.selectiveProgressStatus, updateWait.signal);
+		controllers.pop();
+		if (controllers !== this.selectiveState.activeControllers) return;
 
 		for (const [index, entry] of this.selectiveState.entries.entries()) {
 			if (!entry.selected) continue;
@@ -1185,11 +1193,14 @@ const playlistDownloader = {
 				this.state.url,
 			].filter(Boolean);
 
+			const { signal } = this.state.currentAbortController;
+			await window.app.waitForYtDlpUpdate(this.ui.playlistNameDisplay, signal);
+			if (signal.aborted) return;
 			console.log(`Command: ${this.state.ytDlpPath}`, allArgs.join(" "));
 			this.state.currentDownloadProcess = this.state.ytDlpWrap.exec(
 				allArgs,
 				{ shell: false },
-				this.state.currentAbortController.signal,
+				signal,
 			);
 
 			this.handleDownloadEvents(this.state.currentDownloadProcess, type);

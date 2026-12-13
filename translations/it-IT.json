@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Vuoi eliminare questo elemento dalla cronologia?",
 	"confirmClearAllHistory": "Vuoi cancellare tutta la cronologia dei download? Questa azione è irreversibile!",
 	"fileDoesNotExist": "Il file non esiste più",
+	"waitingForYtdlpUpdate": "In attesa dell’aggiornamento di yt-dlp…",
 	"updatingYtdlp": "Aggiornamento di yt-dlp",
 	"updatedYtdlp": "yt-dlp aggiornato",
 	"ytDlpUpdateRequired": "Se yt-dlp si sta aggiornando, attendi che il processo venga completato.\nSe hai installato yt-dlp autonomamente, aggiornalo manualmente.",
