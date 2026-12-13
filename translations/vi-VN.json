@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Bạn có chắc chắn muốn xóa mục này khỏi lịch sử không?",
 	"confirmClearAllHistory": "Bạn có chắc chắn muốn xóa toàn bộ lịch sử tải xuống không? Thao tác này không thể hoàn tác!",
 	"fileDoesNotExist": "Tệp tin không còn tồn tại nữa",
+	"waitingForYtdlpUpdate": "Đang chờ cập nhật yt-dlp…",
 	"updatingYtdlp": "Đang cập nhật yt-dlp",
 	"updatedYtdlp": "Đã cập nhật yt-dlp",
 	"ytDlpUpdateRequired": "Nếu yt-dlp đang cập nhật, vui lòng đợi quá trình kết thúc. Nếu bạn tự cài đặt yt-dlp, vui lòng hãy tự cập nhật nó.",

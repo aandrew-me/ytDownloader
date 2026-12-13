@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "هل أنت متأكد من أنك تريد حذف هذا العنصر من السجل؟",
 	"confirmClearAllHistory": "هل أنت متأكد من أنك تريد مسح كل سجل التنزيلات؟ لا يمكن التراجع عن هذا!",
 	"fileDoesNotExist": "الملف لم يعد موجودًا",
+	"waitingForYtdlpUpdate": "في انتظار تحديث yt-dlp…",
 	"updatingYtdlp": "جاري تحديث yt-dlp",
 	"updatedYtdlp": "تم تحديث yt-dlp",
 	"ytDlpUpdateRequired": "إذا كان yt-dlp قيد التحديث، يرجى الانتظار حتى ينتهي التحديث. أما إذا كنت قد قمت بتثبيته يدويًا بنفسك، فيرجى تحديثه.",

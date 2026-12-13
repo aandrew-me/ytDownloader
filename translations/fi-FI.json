@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Oletko varma, että haluat poistaa tämän kohteen historiasta?",
 	"confirmClearAllHistory": "Oletko varma, että haluat tyhjentää koko lataushistorian? Tätä ei voi perua!",
 	"fileDoesNotExist": "Tiedostoa ei ole enää olemassa",
+	"waitingForYtdlpUpdate": "Odotetaan yt-dlp:n päivitystä…",
 	"updatingYtdlp": "Päivitetään yt-dlp:tä",
 	"updatedYtdlp": "yt-dlp on päivitetty",
 	"ytDlpUpdateRequired": "Jos yt-dlp on päivittymässä, odota päivityksen valmistumista. Jos olet asentanut yt-dlp:n itse, ole hyvä ja päivitä se.",

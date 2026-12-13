@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Ziur zaude ezabatu nahi duzula elementu hau historiatik?",
 	"confirmClearAllHistory": "Ziur zaude elementu guztiak ezabatu nahi dituzula historiatik? Ezin da desegin!",
 	"fileDoesNotExist": "Fitxategia dagoeneko ez da existitzen",
+	"waitingForYtdlpUpdate": "yt-dlp eguneratu arte zain…",
 	"updatingYtdlp": "Yt-dlp eguneratzen",
 	"updatedYtdlp": "Yt-dlp eguneratuta",
 	"ytDlpUpdateRequired": "Yt-dlp eguneratzen ari bada, itxaron eguneratzea amaitu arte. Yt-dlp zure kabuz instalatu baduzu, mesedez eguneratu.",

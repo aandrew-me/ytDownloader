@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Biztosan törölni szeretné ezt az elemet az előzményekből?",
 	"confirmClearAllHistory": "Biztosan törölni szeretné az összes letöltési előzményt? Ezt nem lehet visszavonni!",
 	"fileDoesNotExist": "A fájl már nem létezik",
+	"waitingForYtdlpUpdate": "Várakozás a yt-dlp frissítésére…",
 	"updatingYtdlp": "A yt-dlp frissítése folyamatban",
 	"updatedYtdlp": "A yt-dlp frissítve",
 	"ytDlpUpdateRequired": "Ha a yt-dlp éppen frissül, várja meg a folyamat befejezését. Ha saját maga telepítette a yt-dlp-t, kérjük, frissítse azt.",

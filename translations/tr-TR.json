@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "Bu öğeyi geçmişten silmek istediğinizden emin misiniz?",
 	"confirmClearAllHistory": "Tüm indirme geçmişini temizlemek istediğinizden emin misiniz? Bu işlem geri alınamaz!",
 	"fileDoesNotExist": "Dosya artık mevcut değil",
+	"waitingForYtdlpUpdate": "yt-dlp güncellemesi bekleniyor…",
 	"updatingYtdlp": "yt-dlp güncelleniyor",
 	"updatedYtdlp": "yt-dlp güncellendi",
 	"ytDlpUpdateRequired": "Eğer yt-dlp güncelleniyorsa, güncellemenin bitmesini bekleyin. yt-dlp'yi kendiniz kurduysanız, lütfen güncelleyin.",

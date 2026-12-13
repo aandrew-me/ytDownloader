@@ -193,6 +193,7 @@
                 <div id="multipleModeSection" class="mode-panel mode-panel-vertical" hidden>
                     <div class="batch-input-card">
                         <textarea id="batchUrlsInput" class="batch-textarea" placeholder="Paste video URLs (one per line)..." data-translate-placeholder="addUrlsPlaceholder"></textarea>
+                        <span id="batchUpdateWait" role="status"></span>
                         <div class="batch-input-actions">
                             <button id="pasteBatchClipboardBtn" class="batch-action-btn secondary-btn" type="button">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
@@ -1951,7 +1952,15 @@
         </main>
     </div>
 
-    <div id="popupContainer" class="popup-container"></div>
+    <div id="popupContainer" class="popup-container">
+        <div id="ytDlpUpdateNotice" class="popup-item" role="status" hidden>
+            <div class="update-notice-heading">
+                <span id="ytDlpUpdateLabel" data-translate="updatingYtdlp"></span>
+                <span id="ytDlpUpdatePercent"></span>
+            </div>
+            <progress id="ytDlpUpdateProgress" max="100" aria-labelledby="ytDlpUpdateLabel"></progress>
+        </div>
+    </div>
     <div id="updatePopup">
         <span class="update-label" data-translate="downloadingUpdate">Downloading update</span>
         <div class="progress-track">

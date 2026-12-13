@@ -207,6 +207,7 @@
 	"confirmDeleteHistoryItem": "آیا مطمئن هستید که می‌خواهید این مورد را از تاریخچه حذف کنید؟",
 	"confirmClearAllHistory": "آیا مطمئن هستید که می‌خواهید کل تاریخچه دانلود را پاک کنید؟ این عمل قابل برگشت نیست!",
 	"fileDoesNotExist": "فایل دیگر وجود ندارد",
+	"waitingForYtdlpUpdate": "در انتظار به‌روزرسانی yt-dlp…",
 	"updatingYtdlp": "در حال بروزرسانی yt-dlp",
 	"updatedYtdlp": "برنامه yt-dlp بروزرسانی شد",
 	"ytDlpUpdateRequired": "اگر yt-dlp در حال بروزرسانی است، منتظر بمانید تا پایان یابد. اگر خودتان yt-dlp را نصب کرده‌اید، لطفا آن را بروزرسانی کنید.",

@@ -210,6 +210,7 @@
 	"confirmDeleteHistoryItem": "Are you sure you want to delete this item from history?",
 	"confirmClearAllHistory": "Are you sure you want to clear all download history? This cannot be undone!",
 	"fileDoesNotExist": "File does not exist anymore",
+	"waitingForYtdlpUpdate": "Waiting for yt-dlp update…",
 	"updatingYtdlp": "Updating yt-dlp",
 	"updatedYtdlp": "Updated yt-dlp",
 	"ytDlpUpdateRequired": "If yt-dlp is updating, wait for the update to finish. If you have installed yt-dlp by yourself, please update it.",
