@@ -217,6 +217,33 @@ test.describe("Playlist Page Download Tests", () => {
 		expect(downloadCmd).toContain("all");
 	});
 
+	test("selective playlist error details display rejected clipboard text literally", async () => {
+		const clipboardText = "Playlist <sample> & notes";
+		await page.click("#playlistModeSelectiveBtn");
+		await page.evaluate((text) => window.electronAPI.clipboard.writeText(text), clipboardText);
+		await page.click("#pasteLinkSelective");
+		await page.click("#errorBtnSelective");
+
+		const details = page.locator("#errorDetailsSelective");
+		await expect(details).toBeVisible();
+		await expect(details.locator("strong")).toHaveText(`URL: ${clipboardText}`);
+	});
+
+	test("selective playlist error details display yt-dlp diagnostics literally", async () => {
+		const diagnostic = "ERROR: Expected <playlist> & metadata";
+		await page.click("#playlistModeSelectiveBtn");
+		await page.evaluate(async (message) => {
+			window.__mockPlaylistError = message;
+			await window.electronAPI.clipboard.writeText("https://example.test/playlist");
+		}, diagnostic);
+		await page.click("#pasteLinkSelective");
+		await page.click("#errorBtnSelective");
+
+		const details = page.locator("#errorDetailsSelective");
+		await expect(details).toBeVisible();
+		await expect(details).toContainText(diagnostic);
+	});
+
 	test("selective playlist mode fetches entries and downloads selected video with custom format", async () => {
 		const playlistUrl = "https://www.youtube.com/playlist?list=PLselective123";
 

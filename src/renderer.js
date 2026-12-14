@@ -4282,6 +4282,10 @@ class YtDownloaderApp {
 		const safeTitle = escapeHtml(job.title || "Video");
 		const safeChannel = escapeHtml(job.channel || "");
 		const isSafeUrl = this._isSafeWebUrl(job.url);
+		const thumbnailUrl = job.thumbnail;
+		const hasThumbnail =
+			typeof thumbnailUrl === "string" && this._isSafeWebUrl(thumbnailUrl);
+		const fallbackThumbnail = "../assets/images/thumb.png";
 		const initialStatus = isQueued
 			? this._queueStatus()
 			: (i18n.__("preparing") || "Preparing...");
@@ -4289,11 +4293,9 @@ class YtDownloaderApp {
 		const itemHTML = `
             <div class="item item-fade-in" id="${randomId}">
                 <div class="itemIconBox">
-                    <img src="${
-						job.thumbnail || "../assets/images/thumb.png"
-					}" alt="thumbnail" class="itemIcon" crossorigin="anonymous" onload="this.parentElement.classList.add('loaded')" onerror="this.onerror=null;this.src='../assets/images/thumb.png';this.parentElement.classList.add('loaded');">
+                    <img alt="thumbnail" class="itemIcon" crossorigin="anonymous">
                     ${
-						this._isSafeWebUrl(job.thumbnail)
+						hasThumbnail
 							? `<button id="${randomId}_thumbOpen" class="openThumbBtn" title="${i18n.__(
 									"thumbnail",
 								) || "Thumbnail"}" aria-label="Open Thumbnail"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></button>`
@@ -4364,6 +4366,14 @@ class YtDownloaderApp {
 
 		const newItemEl = $(randomId);
 		if (newItemEl) {
+			const thumbnail = newItemEl.querySelector(".itemIcon");
+			const markThumbnailLoaded = () => thumbnail.parentElement.classList.add("loaded");
+			thumbnail.addEventListener("load", markThumbnailLoaded, { once: true });
+			thumbnail.addEventListener("error", () => {
+				if (hasThumbnail) thumbnail.src = fallbackThumbnail;
+				markThumbnailLoaded();
+			}, { once: true });
+			thumbnail.src = hasThumbnail ? thumbnailUrl : fallbackThumbnail;
 			scrollItemIntoView(newItemEl);
 		}
 
@@ -4404,15 +4414,12 @@ class YtDownloaderApp {
 			}
 		}
 
-		if (this._isSafeWebUrl(job.thumbnail)) {
+		if (hasThumbnail) {
 			$(`${randomId}_thumbOpen`)?.addEventListener("click", (e) => {
 				e.stopPropagation();
 				try {
-					const u = new URL(job.thumbnail);
-					if (u.protocol === "http:" || u.protocol === "https:") {
-						const shellApi = window.electronAPI?.shell || shell;
-						shellApi.openExternal(job.thumbnail);
-					}
+					const shellApi = window.electronAPI?.shell || shell;
+					shellApi.openExternal(thumbnailUrl);
 				} catch (err) {
 					console.error("Invalid thumbnail URL:", err);
 				}

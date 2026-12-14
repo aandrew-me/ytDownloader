@@ -1165,7 +1165,14 @@ const playlistDownloader = {
 			this.ui.selectiveErrorBtn.style.display = "inline-block";
 		}
 		if (this.ui.selectiveErrorDetails) {
-			this.ui.selectiveErrorDetails.innerHTML = `<strong>URL: ${url}</strong><br><br>${String(error)}`;
+			const urlLabel = document.createElement("strong");
+			urlLabel.textContent = `URL: ${url}`;
+			this.ui.selectiveErrorDetails.replaceChildren(
+				urlLabel,
+				document.createElement("br"),
+				document.createElement("br"),
+				String(error),
+			);
 		}
 		this._updateEmptyStateUI();
 	},

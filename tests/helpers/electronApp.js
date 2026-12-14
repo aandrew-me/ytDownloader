@@ -168,6 +168,11 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 				if (isClosed) return;
 				if (args.includes("-j") || args.includes("-J")) {
 					if (args.includes("--flat-playlist")) {
+						if (window.__mockPlaylistError) {
+							stderrCbs.forEach((cb) => cb(window.__mockPlaylistError));
+							(callbacks["close"] || []).forEach((cb) => cb(1));
+							return;
+						}
 						const playlistData = {
 							title: "Test Mock Playlist",
 							channel: "Test Playlist Channel",
