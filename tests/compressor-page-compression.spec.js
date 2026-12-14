@@ -49,6 +49,24 @@ test.describe("Compressor Page Tests", () => {
 		}
 	});
 
+	test("selected filenames are displayed literally", async () => {
+		const names = ["Video <sample> & notes.mp4", "Second video.mp4"];
+		const input = page.locator("#fileInput");
+		await input.setInputFiles(names.map((name) => ({
+			name,
+			mimeType: "video/mp4",
+			buffer: Buffer.from("mock video content"),
+		})));
+
+		const selectedFiles = page.locator("#selected-files");
+		for (const name of names) {
+			await expect(selectedFiles).toContainText(name);
+		}
+		await expect(selectedFiles.locator("br")).toHaveCount(2);
+		await input.setInputFiles([]);
+		await expect(selectedFiles).toHaveText("No files selected");
+	});
+
 	test("small file quality preset generates correct -crf 28 argument", async () => {
 		await attachTestFile(page);
 

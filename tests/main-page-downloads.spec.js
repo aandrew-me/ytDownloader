@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { chmod, mkdir, writeFile } = require("node:fs/promises");
-const { dirname } = require("node:path");
+const { dirname, join } = require("node:path");
 const {
 	launchApp,
 	getExecutedCommands,
@@ -97,6 +97,39 @@ test.describe("Main Page Download Tests", () => {
 		expect(downloadCmd).toContain("-o");
 		expect(downloadCmd).toContain("--ffmpeg-location");
 		expect(downloadCmd.join(" ")).toContain("dQw4w9WgXcQ");
+	});
+
+	test("download thumbnail preserves URL characters in its src attribute", async () => {
+		const thumbnailUrl = 'https://thumbnail.example.test/cover"art.png?width=320&height=180';
+		await page.route("https://thumbnail.example.test/**", (route) => route.fulfill({
+			path: join(__dirname, "../assets/images/thumb.png"),
+			headers: { "Access-Control-Allow-Origin": "*" },
+		}));
+		await page.evaluate((thumbnail) => {
+			window.__mockMetadata.thumbnail = thumbnail;
+			window.electronAPI.clipboard.writeText(window.__mockMetadata.webpage_url);
+		}, thumbnailUrl);
+		await triggerClick(page, "pasteUrl");
+		await waitForInfoPanel(page);
+		await triggerClick(page, "videoDownload");
+
+		const thumbnail = page.locator(".itemIconBox.loaded .itemIcon");
+		await expect(thumbnail).toHaveAttribute("src", thumbnailUrl);
+		await expect(page.locator(".itemIconBox .openThumbBtn")).toHaveCount(1);
+	});
+
+	test("download thumbnail uses the fallback for a non-web URL", async () => {
+		await page.evaluate(() => {
+			window.__mockMetadata.thumbnail = "ftp://thumbnail.example.test/cover.png";
+			window.electronAPI.clipboard.writeText(window.__mockMetadata.webpage_url);
+		});
+		await triggerClick(page, "pasteUrl");
+		await waitForInfoPanel(page);
+		await triggerClick(page, "videoDownload");
+
+		const thumbnail = page.locator(".itemIconBox.loaded .itemIcon");
+		await expect(thumbnail).toHaveAttribute("src", "../assets/images/thumb.png");
+		await expect(page.locator(".itemIconBox .openThumbBtn")).toHaveCount(0);
 	});
 
 	test("audio download produces correct yt-dlp command", async () => {

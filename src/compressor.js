@@ -141,10 +141,16 @@ dom.customFolderSelect.addEventListener("click", () => {
 });
 
 function updateSelectedFiles() {
-	const fileList = files
-		.map((f) => `${f.name} (${formatBytes(f.size)})<br/>`)
-		.join("\n");
-	dom.selectedFilesDiv.innerHTML = fileList || "No files selected";
+	if (files.length === 0) {
+		dom.selectedFilesDiv.textContent = i18n.__("noFilesSelected");
+		return;
+	}
+
+	const fileList = document.createDocumentFragment();
+	for (const file of files) {
+		fileList.append(`${file.name} (${formatBytes(file.size)})`, document.createElement("br"));
+	}
+	dom.selectedFilesDiv.replaceChildren(fileList);
 }
 
 let isCompressing = false;
