@@ -191,6 +191,7 @@
 	"exportAsJson": "خروجی به صورت JSON",
 	"exportAsCsv": "خروجی به صورت CSV",
 	"clearAllHistory": "پاک کردن تمام تاریخچه",
+	"clearHistoryFilters": "پاک کردن فیلترها",
 	"noDownloadsYet": "هنوز دانلودی انجام نشده است",
 	"downloadHistoryPlaceholder": "تاریخچه دانلود شما در اینجا ظاهر خواهد شد",
 	"format": "فرمت",

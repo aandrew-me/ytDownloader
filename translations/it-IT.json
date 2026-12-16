@@ -191,6 +191,7 @@
 	"exportAsJson": "Esporta come JSON",
 	"exportAsCsv": "Esporta come CSV",
 	"clearAllHistory": "Cancella tutta la cronologia",
+	"clearHistoryFilters": "Azzera filtri",
 	"noDownloadsYet": "Ancora nessun download",
 	"downloadHistoryPlaceholder": "La cronologia download apparirà qui",
 	"format": "Formato",

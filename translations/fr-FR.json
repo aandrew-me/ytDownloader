@@ -191,6 +191,7 @@
 	"exportAsJson": "Exporter en JSON",
 	"exportAsCsv": "Exporter en CSV",
 	"clearAllHistory": "Effacer tout l'historique",
+	"clearHistoryFilters": "Effacer les filtres",
 	"noDownloadsYet": "Aucun téléchargement pour l'instant",
 	"downloadHistoryPlaceholder": "Votre historique de téléchargement apparaîtra ici",
 	"format": "Format",

@@ -191,6 +191,7 @@
 	"exportAsJson": "تصدير كـ JSON",
 	"exportAsCsv": "تصدير كـ CSV",
 	"clearAllHistory": "مسح كل السجل",
+	"clearHistoryFilters": "مسح عوامل التصفية",
 	"noDownloadsYet": "لا توجد تنزيلات بعد",
 	"downloadHistoryPlaceholder": "سيظهر سجل التنزيلات الخاص بك هنا",
 	"format": "الصيغة",

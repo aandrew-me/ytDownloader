@@ -191,6 +191,7 @@
 	"exportAsJson": "JSON olarak dışa aktar",
 	"exportAsCsv": "CSV olarak dışa aktar",
 	"clearAllHistory": "Tüm Geçmişi Temizle",
+	"clearHistoryFilters": "Filtreleri temizle",
 	"noDownloadsYet": "Henüz İndirme Yok",
 	"downloadHistoryPlaceholder": "İndirme geçmişiniz burada görünecek",
 	"format": "Format",

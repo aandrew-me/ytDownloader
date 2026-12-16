@@ -191,6 +191,7 @@
 	"exportAsJson": "JSON के रूप में निर्यात करें",
 	"exportAsCsv": "CSV के रूप में निर्यात करें",
 	"clearAllHistory": "सभी इतिहास साफ़ करें",
+	"clearHistoryFilters": "फ़िल्टर हटाएँ",
 	"noDownloadsYet": "अभी तक कोई डाउनलोड नहीं",
 	"downloadHistoryPlaceholder": "आपका डाउनलोड इतिहास यहाँ दिखाई देगा",
 	"format": "स्वरूप",

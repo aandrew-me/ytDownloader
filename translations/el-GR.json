@@ -191,6 +191,7 @@
 	"exportAsJson": "Εξαγωγή ως JSON",
 	"exportAsCsv": "Εξαγωγή ως CSV",
 	"clearAllHistory": "Εκκαθάριση Όλου του Ιστορικού",
+	"clearHistoryFilters": "Εκκαθάριση φίλτρων",
 	"noDownloadsYet": "Δεν υπάρχουν Λήψεις ακόμα",
 	"downloadHistoryPlaceholder": "Το ιστορικό λήψεών σας θα εμφανιστεί εδώ",
 	"format": "Μορφή",

@@ -101,7 +101,8 @@ export function renderHistory(historyItems) {
 
 	if (!historyItems || historyItems.length === 0) {
 		const emptyState = document.createElement("div");
-		emptyState.className = "empty-state-card";
+		emptyState.className = "empty-state-card history-empty";
+		const hasHistory = allHistory.length > 0;
 
 		const icon = document.createElement("div");
 		icon.className = "empty-state-icon";
@@ -112,17 +113,34 @@ export function renderHistory(historyItems) {
 		</svg>`;
 
 		const heading = document.createElement("h3");
-		heading.textContent = t("noDownloadsYet", "No downloads yet");
+		heading.setAttribute("role", "status");
+		heading.textContent = hasHistory
+			? t("noResultsFound", "No results found.")
+			: t("noDownloadsYet", "No downloads yet");
 
-		const text = document.createElement("p");
-		text.textContent = t(
-			"downloadHistoryPlaceholder",
-			"Your download history will appear here",
-		);
-
-		emptyState.appendChild(icon);
-		emptyState.appendChild(heading);
-		emptyState.appendChild(text);
+		emptyState.append(icon, heading);
+		if (hasHistory) {
+			const resetButton = document.createElement("button");
+			resetButton.type = "button";
+			resetButton.className = "history-clear-filters";
+			resetButton.textContent = t("clearHistoryFilters", "Clear filters");
+			resetButton.addEventListener("click", () => {
+				const searchBox = document.getElementById("searchBox");
+				document.getElementById("formatFilter").value = "";
+				searchBox.value = "";
+				clearTimeout(searchTimer);
+				filterHistory();
+				searchBox.focus();
+			});
+			emptyState.appendChild(resetButton);
+		} else {
+			const text = document.createElement("p");
+			text.textContent = t(
+				"downloadHistoryPlaceholder",
+				"Your download history will appear here",
+			);
+			emptyState.appendChild(text);
+		}
 		container.appendChild(emptyState);
 		return;
 	}

@@ -41,7 +41,7 @@ console.log(`✓ All ${jsonFiles.length} translation files have identical ${enKe
 // 2. Check HTML data-translate attributes
 const htmlContent = fs.readFileSync(htmlFile, 'utf8');
 
-const dtMatches = [...htmlContent.matchAll(/data-translate(?:-placeholder|-title)?=["']([^"']+)["']/g)];
+const dtMatches = [...htmlContent.matchAll(/data-translate(?:-placeholder|-title|-aria-label)?=["']([^"']+)["']/g)];
 assert(dtMatches.length > 0, 'Should find data-translate elements in index.html');
 
 for (const m of dtMatches) {

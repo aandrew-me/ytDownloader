@@ -191,6 +191,7 @@
 	"exportAsJson": "导出为 JSON",
 	"exportAsCsv": "导出为 CSV",
 	"clearAllHistory": "清除所有记录",
+	"clearHistoryFilters": "清除筛选条件",
 	"noDownloadsYet": "尚无下载",
 	"downloadHistoryPlaceholder": "您的下载记录将显示在此处",
 	"format": "格式",

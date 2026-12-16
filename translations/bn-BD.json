@@ -191,6 +191,7 @@
 	"exportAsJson": "JSON হিসাবে রপ্তানি করুন",
 	"exportAsCsv": "CSV হিসাবে রপ্তানি করুন",
 	"clearAllHistory": "সমস্ত ইতিহাস মুছে ফেলুন",
+	"clearHistoryFilters": "ফিল্টার সরান",
 	"noDownloadsYet": "এখনো কোনো ডাউনলোড নেই",
 	"downloadHistoryPlaceholder": "আপনার ডাউনলোড ইতিহাস এখানে দেখা যাবে",
 	"format": "ফরম্যাট",

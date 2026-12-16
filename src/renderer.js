@@ -1446,9 +1446,10 @@ class YtDownloaderApp {
 		);
 
 		// UI controls
-		$(CONSTANTS.DOM_IDS.CLOSE_HIDDEN_BTN)?.addEventListener("click", () =>
-			this._hideInfoPanel(),
-		);
+		$(CONSTANTS.DOM_IDS.CLOSE_HIDDEN_BTN)?.addEventListener("click", () => {
+			this._hideInfoPanel();
+			$(CONSTANTS.DOM_IDS.PASTE_URL_BTN)?.focus();
+		});
 		$(CONSTANTS.DOM_IDS.SELECT_LOCATION_BTN)?.addEventListener(
 			"click",
 			() => ipcRenderer.send("select-location-main", ""),
@@ -1731,9 +1732,9 @@ class YtDownloaderApp {
 		try {
 			safeUrl = this.validateUrl(url);
 		} catch {
-			$(CONSTANTS.DOM_IDS.ERROR_BTN).textContent =
-				i18n.__("errorDetails") + " ◀";
-			this._showError(i18n.__("invalidUrl"), url);
+			this._clearError();
+			this._hideInfoPanel(true);
+			$(CONSTANTS.DOM_IDS.INCORRECT_MSG).textContent = i18n.__("invalidUrl");
 			this.state.isFetchingInfo = false;
 			if (pasteBtn) pasteBtn.disabled = false;
 
@@ -3215,7 +3216,7 @@ class YtDownloaderApp {
 				} catch (_) {}
 			}
 		}
-		this._hideInfoPanel();
+		this._hideInfoPanel(true);
 		$(CONSTANTS.DOM_IDS.LOADING_WRAPPER).style.display = "flex";
 		this._clearError();
 		const customArgsHome = $("customArgsInputHome");
@@ -3572,6 +3573,7 @@ class YtDownloaderApp {
 		if (audioSection) {
 			audioSection.style.display = hasAudioTrack ? "block" : "none";
 		}
+		$(CONSTANTS.DOM_IDS.HIDDEN_PANEL)?.classList.toggle("no-audio-track", !hasAudioTrack);
 
 		const videoSelectEl = $(CONSTANTS.DOM_IDS.VIDEO_FORMAT_SELECT);
 		const audioSelectEl = $(CONSTANTS.DOM_IDS.AUDIO_FORMAT_SELECT);
@@ -3652,11 +3654,13 @@ class YtDownloaderApp {
 		const info = this.state.videoInfo;
 		const titleContainer = $(CONSTANTS.DOM_IDS.TITLE_CONTAINER);
 
-		titleContainer.innerHTML = ""; // Clear previous content
-		titleContainer.append(
-			Object.assign(document.createElement("b"), {
-				textContent: i18n.__("title") + ": ",
-			}),
+		const label = Object.assign(document.createElement("label"), {
+			htmlFor: CONSTANTS.DOM_IDS.TITLE_INPUT,
+			textContent: i18n.__("title"),
+		});
+		label.dataset.translate = "title";
+		titleContainer.replaceChildren(
+			label,
 			Object.assign(document.createElement("input"), {
 				className: "title",
 				id: CONSTANTS.DOM_IDS.TITLE_INPUT,
@@ -3673,7 +3677,8 @@ class YtDownloaderApp {
 			});
 
 		const hiddenPanel = $(CONSTANTS.DOM_IDS.HIDDEN_PANEL);
-		hiddenPanel.style.display = "inline-block";
+		hiddenPanel.hidden = false;
+		hiddenPanel.querySelector(".format-picker-fields").scrollTop = 0;
 		hiddenPanel.classList.remove("scaleUp", "scale", "fade-out");
 		hiddenPanel.classList.add("fade-in");
 		this._renderChaptersUI();
@@ -4679,9 +4684,9 @@ class YtDownloaderApp {
 	 */
 	_hideInfoPanel(immediate = false) {
 		const panel = $(CONSTANTS.DOM_IDS.HIDDEN_PANEL);
-		if (panel && panel.style.display !== "none") {
+		if (panel && !panel.hidden) {
 			if (immediate) {
-				panel.style.display = "none";
+				panel.hidden = true;
 				panel.classList.remove(
 					"fade-in",
 					"fade-out",
@@ -4693,7 +4698,8 @@ class YtDownloaderApp {
 				panel.classList.remove("fade-in");
 				panel.classList.add("fade-out");
 				setTimeout(() => {
-					panel.style.display = "none";
+					if (!panel.classList.contains("fade-out")) return;
+					panel.hidden = true;
 					panel.classList.remove("fade-out", "scaleUp", "scale");
 					this._updateEmptyStateUI();
 				}, 150);
@@ -5011,7 +5017,7 @@ class YtDownloaderApp {
 		const emptyCard = document.getElementById("emptyStateHome");
 		const hiddenPanel = $(CONSTANTS.DOM_IDS.HIDDEN_PANEL);
 		const hiddenPanelVisible =
-			hiddenPanel && hiddenPanel.style.display !== "none";
+			hiddenPanel && !hiddenPanel.hidden;
 		const downloadList = $(CONSTANTS.DOM_IDS.DOWNLOAD_LIST);
 		const hasDownloadsInList =
 			downloadList && downloadList.children.length > 0;
@@ -5040,7 +5046,6 @@ class YtDownloaderApp {
 		const singleSec = document.getElementById("singleModeSection");
 		const multipleSec = document.getElementById("multipleModeSection");
 		const pathPicker = document.getElementById("homePathPicker");
-		const hiddenPanel = $(CONSTANTS.DOM_IDS.HIDDEN_PANEL);
 
 		const isSingle = mode === "single";
 		singleBtn?.classList.toggle("active", isSingle);
@@ -5048,7 +5053,7 @@ class YtDownloaderApp {
 		if (singleSec) singleSec.hidden = !isSingle;
 		if (multipleSec) multipleSec.hidden = isSingle;
 		if (pathPicker) pathPicker.style.display = "inline-flex";
-		if (!isSingle && hiddenPanel) hiddenPanel.style.display = "none";
+		if (!isSingle) this._hideInfoPanel(true);
 		this._clearError();
 		const customArgsHome = $("customArgsInputHome");
 		if (customArgsHome) customArgsHome.value = "";
@@ -5063,7 +5068,9 @@ class YtDownloaderApp {
 		const autoBtn = document.getElementById("autoDownloadToggleBtn");
 		const presetBar = document.getElementById("quickPresetBar");
 		if (autoBtn) {
-			autoBtn.classList.toggle("active", Boolean(this.state.isAutoMode));
+			const enabled = Boolean(this.state.isAutoMode);
+			autoBtn.classList.toggle("active", enabled);
+			autoBtn.setAttribute("aria-pressed", String(enabled));
 		}
 		if (presetBar) {
 			presetBar.hidden = this.state.mode !== "multiple" && !this.state.isAutoMode;

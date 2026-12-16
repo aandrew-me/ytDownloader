@@ -191,6 +191,7 @@
 	"exportAsJson": "Xuất dưới dạng JSON",
 	"exportAsCsv": "Xuất dưới dạng CSV",
 	"clearAllHistory": "Xóa Toàn bộ Lịch sử",
+	"clearHistoryFilters": "Xóa bộ lọc",
 	"noDownloadsYet": "Chưa có Tải xuống nào",
 	"downloadHistoryPlaceholder": "Lịch sử tải xuống của bạn sẽ xuất hiện ở đây",
 	"format": "Định dạng",

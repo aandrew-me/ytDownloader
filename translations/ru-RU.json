@@ -191,6 +191,7 @@
 	"exportAsJson": "Экспортировать в JSON",
 	"exportAsCsv": "Экспортировать в CSV",
 	"clearAllHistory": "Очистить всю историю",
+	"clearHistoryFilters": "Сбросить фильтры",
 	"noDownloadsYet": "Загрузок пока нет",
 	"downloadHistoryPlaceholder": "Здесь появится история загрузок",
 	"format": "Формат",

@@ -226,34 +226,21 @@ if (document.readyState === "loading") {
 }
 
 ////
-let advancedHidden = true;
+export function advancedToggle(event) {
+	const panel = getId("advanced");
+	if (!panel) return;
 
-export function advancedToggle() {
-	const advEl = getId("advanced");
-	const arrowVideo = getId("arrowLeftVideo");
-	const arrowAudio = getId("arrowLeftAudio");
-
-	if (advancedHidden) {
-		if (advEl) {
-			advEl.style.display = "block";
-			void advEl.offsetHeight;
-			advEl.classList.add("open");
-		}
-		if (arrowVideo) arrowVideo.style.transform = "rotate(-90deg)";
-		if (arrowAudio) arrowAudio.style.transform = "rotate(-90deg)";
-		advancedHidden = false;
-	} else {
-		if (advEl) {
-			advEl.classList.remove("open");
-			setTimeout(() => {
-				if (advancedHidden && advEl) {
-					advEl.style.display = "none";
-				}
-			}, 320);
-		}
-		if (arrowVideo) arrowVideo.style.transform = "rotate(0deg)";
-		if (arrowAudio) arrowAudio.style.transform = "rotate(0deg)";
-		advancedHidden = true;
+	const expanded = panel.classList.toggle("open");
+	for (const type of ["Video", "Audio"]) {
+		getId("advanced" + type + "Toggle")?.setAttribute("aria-expanded", String(expanded));
+		const arrow = getId("arrowLeft" + type);
+		if (arrow) arrow.style.transform = expanded ? "rotate(-90deg)" : "rotate(0deg)";
+	}
+	if (expanded && event) {
+		// Scroll only the inner form; the action row stays visible.
+		panel.closest(".format-picker-fields").scrollTop = panel.offsetTop;
+		// Enter/Space place the keyboard cursor before the expanded controls.
+		if (event.detail === 0) panel.focus({ preventScroll: true });
 	}
 }
 window.advancedToggle = advancedToggle;

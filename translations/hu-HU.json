@@ -191,6 +191,7 @@
 	"exportAsJson": "Exportálás JSON-ként",
 	"exportAsCsv": "Exportálás CSV-ként",
 	"clearAllHistory": "Összes előzmény törlése",
+	"clearHistoryFilters": "Szűrők törlése",
 	"noDownloadsYet": "Még nincsenek letöltések",
 	"downloadHistoryPlaceholder": "A letöltési előzmények itt fognak megjelenni",
 	"format": "Formátum",

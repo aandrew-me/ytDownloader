@@ -191,6 +191,7 @@
 	"exportAsJson": "Vie JSON-muodossa",
 	"exportAsCsv": "Vie CSV-muodossa",
 	"clearAllHistory": "Tyhjennä koko historia",
+	"clearHistoryFilters": "Tyhjennä suodattimet",
 	"noDownloadsYet": "Ei latauksia vielä",
 	"downloadHistoryPlaceholder": "Lataushistoriasi näkyy tässä",
 	"format": "Muoto",

@@ -102,6 +102,13 @@ function I18n() {
 				const key = element.getAttribute("data-translate-title");
 				element.title = this.__(key);
 			});
+
+		root
+			.querySelectorAll("[data-translate-aria-label]")
+			.forEach((element) => {
+				const key = element.getAttribute("data-translate-aria-label");
+				element.setAttribute("aria-label", this.__(key));
+			});
 	};
 
 	this.setLocale = async function (newLocale) {

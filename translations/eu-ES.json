@@ -191,6 +191,7 @@
 	"exportAsJson": "JSON gisa erauzi",
 	"exportAsCsv": "CSV gisa erauzi",
 	"clearAllHistory": "Deskarga-historia osoa garbitu",
+	"clearHistoryFilters": "Garbitu iragazkiak",
 	"noDownloadsYet": "Oraindik ez dago deskargarik",
 	"downloadHistoryPlaceholder": "Zure deskarga-historia hemen agertuko da",
 	"format": "Formatua",

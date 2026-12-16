@@ -9,10 +9,7 @@ const {
 } = require("./helpers/electronApp");
 
 async function waitForInfoPanel(page) {
-	await page.waitForFunction(() => {
-		const el = document.getElementById("hidden");
-		return el && el.style.display === "inline-block";
-	});
+	await expect(page.locator("#hidden")).toBeVisible();
 }
 
 async function triggerClick(page, elementId) {

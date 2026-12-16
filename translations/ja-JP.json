@@ -191,6 +191,7 @@
 	"exportAsJson": "JSONとしてエクスポート",
 	"exportAsCsv": "CSVとしてエクスポート",
 	"clearAllHistory": "全ての履歴をクリア",
+	"clearHistoryFilters": "フィルターをクリア",
 	"noDownloadsYet": "まだダウンロードはありません",
 	"downloadHistoryPlaceholder": "ここにダウンロード履歴が表示されます",
 	"format": "フォーマット",
