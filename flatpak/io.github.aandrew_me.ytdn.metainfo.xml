@@ -4,7 +4,12 @@
   <project_license>GPL-3.0</project_license>
   <metadata_license>CC0-1.0</metadata_license>
   <name>ytDownloader</name>
-  <summary>Download videos and audios from hundreds of sites</summary>
+  <summary>Save videos and audio</summary>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#D8E9FC</color>
+    <color type="primary" scheme_preference="dark">#142C4D</color>
+  </branding>
   
   <developer id="io.github.aandrew_me">
     <name>Andrew</name>
@@ -35,33 +40,29 @@
   
   <screenshots>
     <screenshot type="default">
-      <image>
-        https://github.com/user-attachments/assets/89d484b0-9413-416c-9c3b-e322f6d93ca8
-      </image>
-      <caption>ytDownloader homepage</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/01-download.webp</image>
+      <caption>Download page</caption>
     </screenshot>
 
     <screenshot>
-      <image>
-        https://github.com/user-attachments/assets/00717c5b-39c3-4c47-a51c-855fa9d85673
-      </image>
-      <caption>ytDownloader playlist page</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/02-playlist.webp</image>
+      <caption>Playlist page</caption>
     </screenshot>
 
     <screenshot>
-      <image>
-        https://github.com/user-attachments/assets/b7907b1a-be3d-4910-b210-ddae9e4c215a
-      </image>
-      <caption>ytDownloader video compressor</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/03-search.webp</image>
+      <caption>Search page</caption>
     </screenshot>
 
     <screenshot>
-      <image>
-        https://github.com/user-attachments/assets/cab933db-a591-4483-9ddc-8ff6cb3a94b9
-      </image>
-      <caption>ytDownloader preferences</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/04-compressor.webp</image>
+      <caption>Video compressor</caption>
     </screenshot>
 
+    <screenshot>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/05-preferences.webp</image>
+      <caption>Preferences</caption>
+    </screenshot>
   </screenshots>
 
   <releases>
