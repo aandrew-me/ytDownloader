@@ -28,6 +28,9 @@ test("saved theme and sidebar layout are applied as the page is parsed", async (
 			BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase(),
 		);
 		await expect.poll(nativeBackground).toBe("#dce0e8");
+		await page.selectOption("#themeToggle", "dark");
+		await expect(page.locator("body")).toHaveCSS("background-color", "rgb(23, 25, 30)");
+		await expect.poll(nativeBackground).toBe("#17191e");
 		await page.selectOption("#themeToggle", "frappe");
 		await expect.poll(nativeBackground).toBe("#232634");
 	} finally {

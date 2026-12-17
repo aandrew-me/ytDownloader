@@ -32,7 +32,7 @@
 }
 
 :root[theme="dark"] {
-	--background: #0f1117;
+	--background: #17191e;
 	--text: rgb(220, 224, 235);
 	--box-main: #1e2127;
 	--box-toggle: #191c22;
