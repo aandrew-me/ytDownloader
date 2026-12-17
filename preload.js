@@ -8,81 +8,9 @@ const crypto = require("crypto");
 let YTDlpWrap;
 
 function getYTDlpWrap() {
-	if (YTDlpWrap) return YTDlpWrap;
-	YTDlpWrap = require("yt-dlp-wrap-plus").default;
-	if (typeof YTDlpWrap.createGetMessage !== "function") return YTDlpWrap;
-
-	// Forward request errors, follow redirects, and send a User-Agent when downloading yt-dlp.
-	const fetchWithRedirects = (url, redirectCount = 0) => {
-		if (redirectCount > 10) {
-			return Promise.reject(new Error("Too many redirects"));
-		}
-		return new Promise((resolve, reject) => {
-			try {
-				const client = url.startsWith("https") ? require("https") : require("http");
-				const options = {
-					headers: {
-						"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 ytDownloader",
-						"Accept": "*/*",
-					},
-				};
-				const req = client.get(url, options, (httpResponse) => {
-					const { statusCode, headers } = httpResponse;
-					httpResponse.on("error", (e) => reject(e));
-
-					// Follow 3xx redirects
-					if (statusCode >= 300 && statusCode < 400 && headers.location) {
-						const nextUrl = new URL(headers.location, url).toString();
-						httpResponse.resume(); // drain intermediate stream
-						return resolve(fetchWithRedirects(nextUrl, redirectCount + 1));
-					}
-
-					// Reject on HTTP errors
-					if (statusCode < 200 || statusCode >= 300) {
-						httpResponse.resume();
-						return reject(
-							new Error(`HTTP ${statusCode}: ${httpResponse.statusMessage || "Download failed"}`),
-						);
-					}
-
-					resolve(httpResponse);
-				});
-				req.on("error", (e) => reject(e));
-			} catch (err) {
-				reject(err);
-			}
-		});
-	};
-
-	YTDlpWrap.createGetMessage = function (url) {
-		return fetchWithRedirects(url, 0);
-	};
-	return YTDlpWrap;
+	return YTDlpWrap ??= require("yt-dlp-wrap-plus").default;
 }
 const isTest = process.env.NODE_ENV === "test" || process.env.YTDOWNLOADER_TEST === "true" || (process.argv && process.argv.includes("--is-test"));
-
-function normalizeSignal(options, cancellationSignal) {
-	let signalToUse = null;
-	const localOpts = options ? { ...options } : {};
-	const incomingSignal = localOpts.signal || cancellationSignal;
-
-	if (incomingSignal) {
-		if (incomingSignal instanceof AbortSignal) {
-			signalToUse = incomingSignal;
-		} else {
-			const ac = new AbortController();
-			signalToUse = ac.signal;
-			if (incomingSignal.aborted) {
-				ac.abort();
-			} else if (typeof incomingSignal.addEventListener === "function") {
-				incomingSignal.addEventListener("abort", () => ac.abort());
-			}
-		}
-	}
-
-	delete localOpts.signal;
-	return { options: localOpts, signal: signalToUse };
-}
 
 function killProcessSafely(proc, signal) {
 	if (!proc) return;
@@ -113,20 +41,41 @@ function getSafeCwd(explicitCwd) {
 	return os.tmpdir();
 }
 
-function prepareYTDlpOptions(options, cancellationSignal) {
-	const { options: localOpts, signal: realSignal } = normalizeSignal(options, cancellationSignal);
+function prepareYTDlpOptions(options, cancellation) {
+	const { signal = cancellation, ...localOpts } = options ?? {};
+	let realSignal = null;
+	let unsubscribe;
+	if (signal instanceof AbortSignal) {
+		realSignal = signal;
+	} else if (signal) {
+		const controller = new AbortController();
+		realSignal = controller.signal;
+		if (signal.aborted) controller.abort();
+		else unsubscribe = signal.subscribe?.(() => controller.abort());
+	}
 	localOpts.cwd = getSafeCwd(localOpts.cwd);
 	// Allow yt-dlp to invoke Electron's own binary (process.execPath) as Node.js
 	localOpts.env = { ...process.env, ...localOpts.env, ELECTRON_RUN_AS_NODE: "1" };
-	return { localOpts, realSignal };
+	return { localOpts, realSignal, unsubscribe };
+}
+
+function bridgeAbortError(error) {
+	return error?.code === "ABORT_ERR"
+		? { name: error.name, code: error.code, message: error.message }
+		: error;
 }
 
 // Keep background queues responsive while any download or encoder is running.
 let activeChildren = 0;
-function trackChild(child) {
+function trackChild(child, unsubscribe) {
+	if (!child) {
+		unsubscribe?.();
+		return;
+	}
 	if (++activeChildren === 1) ipcRenderer.send("worker-activity", true);
 	child.once("close", () => {
 		if (--activeChildren === 0) ipcRenderer.send("worker-activity", false);
+		unsubscribe?.();
 	});
 }
 
@@ -141,9 +90,15 @@ function createYTDlpWrapInstance(binaryPath) {
 	};
 	return {
 		exec: (args = [], options = {}, cancellationSignal) => {
-			const { localOpts, realSignal } = prepareYTDlpOptions(options, cancellationSignal);
-			const proc = getInstance().exec(args, localOpts, realSignal);
-			trackChild(proc.ytDlpProcess);
+			const { localOpts, realSignal, unsubscribe } = prepareYTDlpOptions(options, cancellationSignal);
+			let proc;
+			try {
+				proc = getInstance().exec(args, localOpts, realSignal);
+			} catch (error) {
+				unsubscribe?.();
+				throw error;
+			}
+			trackChild(proc.ytDlpProcess, unsubscribe);
 			const spawnargs =
 				proc.ytDlpProcess && proc.ytDlpProcess.spawnargs
 					? [...proc.ytDlpProcess.spawnargs]
@@ -153,11 +108,17 @@ function createYTDlpWrapInstance(binaryPath) {
 
 			const procWrapper = {
 				on: (event, cb) => {
-					proc.on(event, (...eventArgs) => cb(...eventArgs));
+					proc.on(event, (...eventArgs) => {
+					if (event === "error") cb(bridgeAbortError(eventArgs[0]));
+					else cb(...eventArgs);
+				});
 					return procWrapper;
 				},
 				once: (event, cb) => {
-					proc.once(event, (...eventArgs) => cb(...eventArgs));
+					proc.once(event, (...eventArgs) => {
+					if (event === "error") cb(bridgeAbortError(eventArgs[0]));
+					else cb(...eventArgs);
+				});
 					return procWrapper;
 				},
 				off: (event, cb) => {
@@ -208,10 +169,16 @@ function createYTDlpWrapInstance(binaryPath) {
 			return procWrapper;
 		},
 		execPromise: (args = [], options = {}, cancellationSignal) => {
-			const { localOpts, realSignal } = prepareYTDlpOptions(options, cancellationSignal);
-			const promise = getInstance().execPromise(args, localOpts, realSignal);
-			trackChild(promise.ytDlpProcess);
-			return promise;
+			const { localOpts, realSignal, unsubscribe } = prepareYTDlpOptions(options, cancellationSignal);
+			let promise;
+			try {
+				promise = getInstance().execPromise(args, localOpts, realSignal);
+			} catch (error) {
+				unsubscribe?.();
+				throw error;
+			}
+			trackChild(promise.ytDlpProcess, unsubscribe);
+			return promise.catch((error) => { throw bridgeAbortError(error); });
 		},
 		getExtractorTitles: () => {
 			return getInstance().getExtractorTitles();
@@ -224,7 +191,7 @@ function createYTDlpWrapInstance(binaryPath) {
 
 const YTDlpWrapBridge = {
 	new: (binaryPath) => createYTDlpWrapInstance(binaryPath),
-	downloadFromGithub: (filePath, version, platform, callback, build) =>
+	downloadFromGithub: (filePath, version, platform, callback, build, asset) =>
 		getYTDlpWrap().downloadFromGithub(
 			filePath,
 			version,
@@ -232,7 +199,8 @@ const YTDlpWrapBridge = {
 			(progress, downloaded, total) => {
 				if (callback) callback(progress, downloaded, total);
 			},
-			build
+			build,
+			asset,
 		),
 };
 
