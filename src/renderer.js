@@ -20,6 +20,7 @@ import {
 	setAutoScrollEnabled,
 	scrollItemIntoView,
 	parseCustomArgs,
+	bridgeAbortSignal,
 } from "./utils.js";
 import {selectVideo, selectAudio} from "./index.js";
 
@@ -2085,7 +2086,7 @@ class YtDownloaderApp {
 		const downloadProcess = this.state.ytDlp.exec(
 			downloadArgs,
 			{shell: false},
-			controller.signal,
+			bridgeAbortSignal(controller.signal),
 		);
 		controller.downloadProcess = downloadProcess;
 
@@ -2354,9 +2355,6 @@ class YtDownloaderApp {
 		if (controller) {
 			controller.isPaused = true;
 			controller.abort();
-			if (controller.downloadProcess) {
-				this._killDownloadProcess(controller.downloadProcess);
-			}
 		}
 
 		const statusEl = $(`${randomId}_status`);
@@ -4729,9 +4727,6 @@ class YtDownloaderApp {
 		if (this.state.downloadControllers.has(id)) {
 			const controller = this.state.downloadControllers.get(id);
 			controller.abort();
-			if (controller?.downloadProcess) {
-				this._killDownloadProcess(controller.downloadProcess);
-			}
 		}
 		this.state.activeJobs.delete(id);
 		this.state.pausedJobs.delete(id);

@@ -2,7 +2,7 @@
 	"dependencies": {
 		"electron-updater": "^6.8.12",
 		"systeminformation": "^6.0.2",
-		"yt-dlp-wrap-plus": "^2.5.0"
+		"yt-dlp-wrap-plus": "^3.0.0"
 	},
 	"name": "ytdownloader",
 	"version": "4.3.1",

@@ -146,16 +146,17 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 				killed: false,
 			};
 
-			const sig = abortSignal || options?.signal;
-			if (sig) {
-				sig.addEventListener("abort", () => {
-					if (isClosed) return;
-					isClosed = true;
-					procWrapper.killed = true;
-					procWrapper.ytDlpProcess.killed = true;
-					(callbacks["close"] || []).forEach((cb) => cb(null));
-				});
-			}
+			const signal = abortSignal || options?.signal;
+			const abort = () => queueMicrotask(() => {
+				if (isClosed) return;
+				isClosed = true;
+				procWrapper.killed = true;
+				procWrapper.ytDlpProcess.killed = true;
+				(callbacks.error || []).forEach((cb) => cb({ name: "AbortError", code: "ABORT_ERR", message: "yt-dlp was aborted" }));
+			});
+			if (signal?.aborted) abort();
+			else if (signal?.subscribe) signal.subscribe(abort);
+			else signal?.addEventListener("abort", abort, { once: true });
 
 			const delay =
 				!args.includes("-j") &&

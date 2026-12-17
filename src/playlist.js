@@ -1,4 +1,4 @@
-import { getId, formatTime, escapeHtml, buildCodecFilter, isAutoScrollEnabled, setAutoScrollEnabled, scrollItemIntoView, parseCustomArgs, filterPlaylistArgs } from "./utils.js";
+import { getId, formatTime, escapeHtml, buildCodecFilter, isAutoScrollEnabled, setAutoScrollEnabled, scrollItemIntoView, parseCustomArgs, filterPlaylistArgs, bridgeAbortSignal } from "./utils.js";
 
 const {
 	clipboard,
@@ -1074,7 +1074,7 @@ const playlistDownloader = {
 					const proc = this.state.ytDlpWrap.exec(
 						args,
 						{ shell: false },
-						abortController.signal,
+						bridgeAbortSignal(abortController.signal),
 					);
 
 					proc.on("progress", (prog) => {
@@ -1231,7 +1231,7 @@ const playlistDownloader = {
 			this.state.currentDownloadProcess = this.state.ytDlpWrap.exec(
 				allArgs,
 				{ shell: false },
-				signal,
+				bridgeAbortSignal(signal),
 			);
 
 			this.handleDownloadEvents(this.state.currentDownloadProcess, type);
@@ -1533,21 +1533,6 @@ const playlistDownloader = {
 				this.state.currentAbortController.abort();
 			} catch (e) {
 				console.error("Failed to abort controller:", e);
-			}
-		}
-		if (this.state.currentDownloadProcess) {
-			try {
-				if (typeof this.state.currentDownloadProcess.kill === "function") {
-					this.state.currentDownloadProcess.kill();
-				}
-			} catch (e) { }
-			if (
-				this.state.currentDownloadProcess.ytDlpProcess &&
-				typeof this.state.currentDownloadProcess.ytDlpProcess.kill === "function"
-			) {
-				try {
-					this.state.currentDownloadProcess.ytDlpProcess.kill();
-				} catch (e) { }
 			}
 		}
 		this.handleCancellation(this.state.currentLocalCount || 0);

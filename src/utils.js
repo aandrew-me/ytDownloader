@@ -650,4 +650,17 @@ export function filterPlaylistArgs(args = []) {
 	return safeArgs;
 }
 
-
+// Electron copies AbortSignal as a plain object. Proxy the subscription instead.
+export function bridgeAbortSignal(signal) {
+	return {
+		aborted: signal.aborted,
+		subscribe(abort) {
+			if (signal.aborted) {
+				abort();
+				return;
+			}
+			signal.addEventListener("abort", abort, { once: true });
+			return () => signal.removeEventListener("abort", abort);
+		},
+	};
+}

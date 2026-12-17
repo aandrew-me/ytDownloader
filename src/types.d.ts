@@ -27,8 +27,25 @@ type info = {
     extractor_key: string,
 }
 
-/** Derived from the library — stays in sync automatically on updates */
-type YTDlpWrapInstance = InstanceType<typeof YTDlpWrapClass>;
+type YTDlpLibraryInstance = InstanceType<typeof YTDlpWrapClass>;
+
+type YTDlpCancellation = {
+    aborted: boolean;
+    subscribe(abort: () => void): (() => void) | undefined;
+};
+
+type YTDlpWrapInstance = Omit<YTDlpLibraryInstance, "exec" | "execPromise"> & {
+    exec(
+        args?: string[],
+        options?: Parameters<YTDlpLibraryInstance["exec"]>[1],
+        cancellation?: YTDlpCancellation,
+    ): ReturnType<YTDlpLibraryInstance["exec"]>;
+    execPromise(
+        args?: string[],
+        options?: Parameters<YTDlpLibraryInstance["execPromise"]>[1],
+        cancellation?: YTDlpCancellation,
+    ): Promise<string>;
+};
 
 /** Plain object exposed via contextBridge as window.electronAPI.YTDlpWrap */
 interface YTDlpWrapBridge {
