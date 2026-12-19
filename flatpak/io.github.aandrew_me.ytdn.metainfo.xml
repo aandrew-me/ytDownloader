@@ -16,6 +16,7 @@
   </developer>
   <url type="homepage">https://github.com/aandrew-me/ytDownloader</url>
   <url type="bugtracker">https://github.com/aandrew-me/ytDownloader/issues</url>
+  <url type="donation">https://support-andrew.netlify.app/</url>
   <url type="vcs-browser">https://github.com/aandrew-me/ytDownloader</url>
   <url type="translate">https://github.com/aandrew-me/ytDownloader?tab=readme-ov-file#internationalization-localization-</url>
   <launchable type="desktop-id">io.github.aandrew_me.ytdn.desktop</launchable>
