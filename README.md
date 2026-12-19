@@ -211,3 +211,6 @@ npx electron-builder -l appimage
 ```
 
 It will just create a linux appimage build.
+
+## Supporting 
+You can support by donating [here](https://support-andrew.netlify.app/).
