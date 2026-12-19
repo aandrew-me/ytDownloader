@@ -1,8 +1,7 @@
-> Check out [YTDownloader RS](https://github.com/aandrew-me/ytdownloader_rs). It is a native port of ytDownloader, designed for faster startup, lower RAM usage, and a smaller disk footprint.
-
-<img src="https://github-production-user-asset-6210df.s3.amazonaws.com/66430340/238887646-33b4cba9-3c45-4042-83d1-b79e94a3a769.png" style="width:80px;">
+<img src="./resources/icon.png" style="width:80px;">
 
 # ytDownloader
+<a href="https://trendshift.io/repositories/15067?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-15067" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/15067" alt="aandrew-me%2FytDownloader | Trendshift" width="250" height="55"/></a>
 
 [![Flathub](https://img.shields.io/flathub/downloads/io.github.aandrew_me.ytdn?label=Flathub%20downloads)](https://flathub.org/apps/details/me.aandrew.ytdownloader)
 [![GitHub downloads](https://img.shields.io/github/downloads/aandrew-me/ytdownloader/total?label=Github%20downloads)](https://github.com/aandrew-me/ytDownloader/releases)
@@ -26,6 +25,9 @@ A modern GUI video and audio downloader supporting [hundreds of sites](https://g
 <a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_arm64.dmg"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/download_mac_apple_silicon.png" style="width:200px;"></a>
 <a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_x64.dmg"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/download_mac_intel.png" style="width:200px;"></a>
 <a href="https://community.chocolatey.org/packages/ytdownloader"><img style="width:200px;" src="https://github-production-user-asset-6210df.s3.amazonaws.com/66430340/238886537-7b2769fe-bd62-4921-a0eb-edf2eb06216d.png" alt="Chocolatey"></a>
+
+
+> Check out [YTDownloader RS](https://github.com/aandrew-me/ytdownloader_rs). It is a native port of ytDownloader, designed for faster startup, lower RAM usage, and a smaller disk footprint.
 
 ## Features 🚀
 
