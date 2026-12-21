@@ -83,7 +83,45 @@ interface FsPromises {
     readdir(path: string, options?: any): Promise<string[]>;
 }
 
+type SubscriptionDownloadOptions = {
+    type: "video" | "audio";
+    format: string;
+    quality: string;
+    codec: string;
+    frameRate: string;
+    audioLanguage: string;
+    subtitles: string;
+};
+
+type Subscription = {
+    id: string;
+    url: string;
+    directory: string;
+    name: string;
+    intervalMinutes: number;
+    downloadOptions: SubscriptionDownloadOptions;
+    title: string;
+    enabled: boolean;
+    lastCheckedAt: number | null;
+    status: "idle" | "checking" | "downloading" | "scanning" | "error";
+    pendingCount: number;
+    error: string | null;
+};
+
 interface ElectronAPI {
+    subscriptions: {
+        list(): Promise<Subscription[]>;
+        create(input: { url: string; directory: string; name?: string; intervalMinutes?: number; includeExisting?: boolean; downloadOptions?: SubscriptionDownloadOptions }): Promise<void>;
+        update(id: string, changes: { directory?: string; name?: string; enabled?: boolean; intervalMinutes?: number; downloadOptions?: SubscriptionDownloadOptions }): Promise<void>;
+        remove(id: string): Promise<void>;
+        check(id: string): Promise<void>;
+        scan(id: string): Promise<{ id: string; title: string; url: string }[]>;
+        backfill(id: string, videoIds: string[]): Promise<void>;
+        exportBackup(): Promise<boolean>;
+        importBackup(): Promise<{ imported: number; skipped: number } | null>;
+        pickDirectory(currentDirectory?: string): Promise<string | null>;
+        onChange(listener: () => void): () => void;
+    };
     shell: {
         openExternal(url: string): Promise<void>;
         openPath(path: string): Promise<string>;
