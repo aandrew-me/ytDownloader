@@ -257,6 +257,23 @@ const spawnWrapper = (command, args = [], options = {}) => {
 const envObj = { ...process.env };
 
 contextBridge.exposeInMainWorld("electronAPI", {
+	subscriptions: {
+		list: () => ipcRenderer.invoke("subscriptions:list"),
+		create: (input) => ipcRenderer.invoke("subscriptions:create", input),
+		update: (id, changes) => ipcRenderer.invoke("subscriptions:update", id, changes),
+		remove: (id) => ipcRenderer.invoke("subscriptions:remove", id),
+		check: (id) => ipcRenderer.invoke("subscriptions:check", id),
+		scan: (id) => ipcRenderer.invoke("subscriptions:scan", id),
+		backfill: (id, videoIds) => ipcRenderer.invoke("subscriptions:backfill", id, videoIds),
+		exportBackup: () => ipcRenderer.invoke("subscriptions:export-backup"),
+		importBackup: () => ipcRenderer.invoke("subscriptions:import-backup"),
+		pickDirectory: (currentDirectory) => ipcRenderer.invoke("subscriptions:pick-directory", currentDirectory),
+		onChange: (listener) => {
+			const callback = () => listener();
+			ipcRenderer.on("subscriptions:change", callback);
+			return () => ipcRenderer.removeListener("subscriptions:change", callback);
+		},
+	},
 	ipcRenderer: {
 		send: (channel, ...args) => ipcRenderer.send(channel, ...args),
 		on: (channel, listener) => {

@@ -107,6 +107,11 @@
                     <span data-translate="downloadPlaylistButton">Download Playlist</span>
                 </button>
 
+                <button class="nav-item" id="subscriptionsWin" data-target="view-subscriptions" title="Subscriptions" data-translate-title="subscriptions">
+                    <svg viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+                    <span data-translate="subscriptions">Subscriptions</span>
+                </button>
+
                 <button class="nav-item" id="compressorWin" data-target="view-compressor" title="Compressor" data-translate-title="compressor">
                     <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="15" x2="23" y2="15"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="15" x2="4" y2="15"/></svg>
                     <span data-translate="compressor">Compressor</span>
@@ -1090,7 +1095,149 @@
                 </template>
             </section>
 
-            <!-- View 4: Video Compressor -->
+            <!-- View 4: Subscriptions -->
+            <section id="view-subscriptions" class="page-view hidden">
+                <template>
+                <div class="subs-container">
+                    <header class="subs-header">
+                        <div class="subs-hero-main">
+                            <span class="subs-hero-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+                            </span>
+                            <div class="subs-hero-text">
+                                <h1 class="subs-title" data-translate="subscriptions">Subscriptions</h1>
+                                <p class="subs-subtitle" data-translate="subscriptionsSubtitle">Automatically check channels, playlists, and other supported collections for new uploads.</p>
+                            </div>
+                        </div>
+                        <div class="subs-hero-actions">
+                            <button id="subsBackupBtn" class="subs-btn secondary subs-icon-btn" type="button" data-action="export-backup">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                                <span data-translate="backupSubscriptions">Back up</span>
+                            </button>
+                            <button id="subsImportBtn" class="subs-btn secondary subs-icon-btn" type="button" data-action="import-backup">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/></svg>
+                                <span data-translate="importSubscriptions">Import</span>
+                            </button>
+                        </div>
+                        <p id="subsBackupStatus" class="subs-inline-status subs-backup-feedback" role="status" hidden></p>
+                        <p id="subsBackupError" class="subs-inline-error subs-backup-feedback" role="alert" hidden></p>
+                    </header>
+
+                    <section class="subs-add-card" aria-labelledby="subsAddTitle">
+                        <h2 id="subsAddTitle" class="subs-card-title">
+                            <button id="subsAddToggle" class="subs-disclosure" type="button" aria-expanded="true" aria-controls="subsAddBody">
+                                <span class="subs-disclosure-badge" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" width="16" height="16"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                                </span>
+                                <span class="subs-disclosure-label" data-translate="addSubscription">Add subscription</span>
+                                <svg class="subs-disclosure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                        </h2>
+                        <div id="subsAddBody" class="subs-add-body">
+                            <div class="subs-add-body-inner">
+                                <div class="subs-add-body-content">
+                                    <form id="subsAddForm" class="subs-add-form" novalidate>
+                                        <div class="subs-form-section">
+                                            <div class="subs-source-grid">
+                                                <div class="subs-field">
+                                                    <label for="subsNameInput" data-translate="subscriptionName">Name (optional)</label>
+                                                    <input id="subsNameInput" name="subscriptionName" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. Weekend channel" data-translate-placeholder="subscriptionNamePlaceholder">
+                                                </div>
+                                                <div class="subs-field">
+                                                    <label for="subsUrlInput" data-translate="channelOrPlaylistUrl">Subscription URL</label>
+                                                    <input id="subsUrlInput" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a channel, playlist, or collection link" data-translate-placeholder="channelOrPlaylistPlaceholder">
+                                                </div>
+                                            </div>
+                                            <div class="subs-field">
+                                                <label for="subsDirectoryInput" data-translate="destinationFolder">Destination folder</label>
+                                                <div class="subs-path-row">
+                                                    <input id="subsDirectoryInput" name="directory" type="text" autocomplete="off" spellcheck="false" placeholder="Choose or type a folder path" data-translate-placeholder="destinationFolderPlaceholder">
+                                                    <button id="subsPickDirectoryBtn" class="subs-btn secondary" type="button" data-translate="chooseFolder">Choose folder</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="subs-form-row">
+                                            <fieldset id="subsInitialScope" class="subs-scope">
+                                                <legend data-translate="subscriptionStart">Which videos to download</legend>
+                                                <label class="subs-scope-option"><input type="radio" name="initialScope" value="new" checked> <span data-translate="subscribeNewOnly">Subscribe to new videos only</span></label>
+                                                <label class="subs-scope-option"><input type="radio" name="initialScope" value="all"> <span data-translate="subscribeWithOlderVideos">Download older videos and subscribe</span></label>
+                                            </fieldset>
+                                            <div class="subs-field subs-interval-field">
+                                                <label for="subsIntervalSelect" data-translate="subscriptionInterval">Check interval</label>
+                                                <select id="subsIntervalSelect" name="intervalMinutes">
+                                                    <option value="0" data-translate="intervalManual">Manual only</option>
+                                                    <option value="30" data-translate="interval30">Every 30 minutes</option>
+                                                    <option value="60" selected data-translate="interval60">Every hour</option>
+                                                    <option value="120" data-translate="interval120">Every 2 hours</option>
+                                                    <option value="360" data-translate="interval360">Every 6 hours</option>
+                                                    <option value="720" data-translate="interval720">Every 12 hours</option>
+                                                    <option value="1440" data-translate="interval1440">Every day</option>
+                                                    <option value="10080" data-translate="interval10080">Every week</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="subs-format-grid">
+                                            <label class="subs-field"><span data-translate="subscriptionDownloadType">Download type</span>
+                                                <select name="mediaType"><option value="video" data-translate="video">Video</option><option value="audio" data-translate="audio">Audio</option></select>
+                                            </label>
+                                            <label class="subs-field"><span data-translate="subscriptionFormat">File format</span><select name="format"></select></label>
+                                            <label class="subs-field"><span data-translate="quality">Quality</span><select name="quality"></select></label>
+                                        </div>
+                                        <details class="subs-format-advanced">
+                                            <summary data-translate="subscriptionAdvancedOptions">Advanced download options</summary>
+                                            <div class="subs-format-grid">
+                                                <label class="subs-field" data-subs-video><span data-translate="subscriptionPreferredCodec">Preferred video codec</span>
+                                                    <select name="codec"><option value="auto" data-translate="subscriptionAutomatic">Automatic</option><option value="h264">H.264</option><option value="hevc">HEVC</option><option value="vp9">VP9</option><option value="av1">AV1</option></select>
+                                                </label>
+                                                <label class="subs-field" data-subs-video><span data-translate="subscriptionFrameRate">Preferred frame rate</span>
+                                                    <select name="frameRate"><option value="best" data-translate="best">Best</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select>
+                                                </label>
+                                                <label class="subs-field"><span data-translate="subscriptionAudioLanguage">Preferred audio language</span>
+                                                    <input name="audioLanguage" pattern="[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*" placeholder="en">
+                                                </label>
+                                                <label class="subs-field" data-subs-video><span data-translate="subscriptionSubtitleLanguage">Subtitle language</span>
+                                                    <input name="subtitles" pattern="[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*" placeholder="en">
+                                                </label>
+                                            </div>
+                                            <p class="subs-format-hint" data-translate="subscriptionLanguageHint">Use a language code such as en or pt-BR. Leave blank for the default audio or no subtitles.</p>
+                                        </details>
+                                        <div class="subs-add-actions">
+                                            <button id="subsCancelEdit" class="subs-btn secondary" type="button" data-translate="cancel" hidden>Cancel</button>
+                                            <button id="subsAddBtn" class="subs-btn primary" type="submit" data-translate="addSubscription">Add subscription</button>
+                                        </div>
+                                    </form>
+                                    <p id="subsAddError" class="subs-inline-error" role="alert" hidden></p>
+                                    <ul class="subs-add-hints">
+                                        <li data-translate="subscriptionsIntervalHint">Each subscription is checked on its own schedule while the app is running. Choose Manual only to check only when you click Check now.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="subsAddStatus" class="subs-inline-status" role="status" hidden></p>
+                    </section>
+
+                    <section class="subs-list-section" aria-labelledby="subsListTitle">
+                        <div class="subs-list-header">
+                            <h2 id="subsListTitle" class="subs-card-title" data-translate="yourSubscriptions">Your subscriptions</h2>
+                        </div>
+                        <div id="subsList" class="subs-list" aria-live="polite" tabindex="-1"></div>
+                    </section>
+
+                    <dialog id="subsConfirmDialog" class="subs-dialog" aria-labelledby="subsConfirmTitle">
+                        <h2 id="subsConfirmTitle" class="subs-dialog-title" data-translate="removeSubscriptionTitle">Remove subscription?</h2>
+                        <p id="subsConfirmMessage" class="subs-dialog-message"></p>
+                        <p class="subs-dialog-note" data-translate="removeSubscriptionNote">Downloaded files will not be deleted. Removing a subscription cannot be undone.</p>
+                        <p id="subsConfirmError" class="subs-inline-error" role="alert" hidden></p>
+                        <div class="subs-dialog-actions">
+                            <button id="subsConfirmCancel" class="subs-btn secondary" type="button" data-translate="cancel">Cancel</button>
+                            <button id="subsConfirmRemove" class="subs-btn danger" type="button" data-translate="remove">Remove</button>
+                        </div>
+                    </dialog>
+                </div>
+                </template>
+            </section>
+
+            <!-- View 5: Video Compressor -->
             <section id="view-compressor" class="page-view hidden">
                 <template>
                 <div class="container">
