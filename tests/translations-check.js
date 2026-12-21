@@ -56,6 +56,7 @@ const sidebarButtons = [
   'homeWin',
   'searchWin',
   'playlistWin',
+  'subscriptionsWin',
   'compressorWin',
   'historyWin',
   'preferenceWin',

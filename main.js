@@ -1,5 +1,6 @@
 const {
 	app,
+	autoUpdater: nativeAutoUpdater,
 	BrowserWindow,
 	dialog,
 	ipcMain,
@@ -13,7 +14,10 @@ const {
 const fs = require("fs").promises;
 const { existsSync, readFileSync, writeFileSync } = require("fs");
 const path = require("path");
+const { randomUUID } = require("node:crypto");
 const DownloadHistory = require("./src/history");
+const { Subscriptions } = require("./src/subscriptions.cjs");
+const { createSubscriptionDownloads } = require("./src/subscription-downloads.cjs");
 const { platform, homedir } = require("os");
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
@@ -25,6 +29,8 @@ if (process.platform === "darwin") {
 	process.env.PATH = [...new Set([...macPaths, ...current])].filter(Boolean).join(":");
 }
 let autoUpdater;
+let subscriptions;
+let subscriptionDownloads;
 
 const isTestEnv = process.env.NODE_ENV === "test" || process.argv.includes("--is-test") || process.env.YTDOWNLOADER_TEST === "true";
 
@@ -36,6 +42,8 @@ if (isTestEnv) {
 }
 
 const USER_DATA_PATH = app.getPath("userData");
+const SUBSCRIPTIONS_FILE_PATH = path.join(USER_DATA_PATH, "subscriptions.json");
+const MAX_SUBSCRIPTION_BACKUP_BYTES = 16 * 1024 * 1024;
 const CONFIG_FILE_PATH = path.join(USER_DATA_PATH, "ytdownloader.json");
 const BACKGROUND_COLOR = /^#[\da-f]{6}$/i;
 
@@ -126,11 +134,44 @@ app.whenReady().then(async () => {
 	});
 });
 
-app.on("before-quit", () => {
+app.on("before-quit", (event) => {
+	if (appState.isQuitting) return;
+	prepareToQuit();
+	if (!subscriptions) return;
+	event.preventDefault();
+	void stopSubscriptions().then(() => app.quit());
+});
+
+nativeAutoUpdater?.on("before-quit-for-update", () => {
+	if (appState.isQuitting) return;
+	prepareToQuit();
+	// electron-updater quits immediately after this event, so hold that quit
+	// until subscription work has been saved.
+	app.once("before-quit", (event) => {
+		event.preventDefault();
+		void stopSubscriptions().then(() => app.quit());
+	});
+});
+
+function prepareToQuit() {
 	appState.isQuitting = true;
 	globalShortcut.unregisterAll();
 	saveConfiguration();
-});
+}
+
+async function stopSubscriptions() {
+	let timeout;
+	try {
+		await Promise.race([
+			subscriptions?.stop(),
+			new Promise((resolve) => { timeout = setTimeout(resolve, 3000); }),
+		]);
+	} catch (error) {
+		console.error("Could not stop subscriptions:", error);
+	} finally {
+		clearTimeout(timeout);
+	}
+}
 
 app.on("window-all-closed", () => {
 	if (process.platform !== "darwin") {
@@ -145,6 +186,21 @@ app.on("window-all-closed", () => {
 async function initialize() {
 	await Promise.all([loadConfiguration(), loadTranslations()]);
 
+	subscriptionDownloads = createSubscriptionDownloads({
+		userData: USER_DATA_PATH,
+		resolveProxy: resolveSystemProxy,
+		addToHistory: (entry) => appState.downloadHistory.addDownload(entry),
+	});
+	subscriptions = new Subscriptions({
+		filePath: SUBSCRIPTIONS_FILE_PATH,
+		listEntries: subscriptionDownloads.listEntries,
+		download: subscriptionDownloads.download,
+		getHistory: () => appState.downloadHistory.getHistory(),
+		onChange() {
+			const win = appState.mainWindow;
+			if (win && !win.isDestroyed()) win.webContents.send("subscriptions:change");
+		},
+	});
 	registerIpcHandlers();
 
 	createWindow();
@@ -376,7 +432,106 @@ function configureAutoUpdaterChannel(channel = "stable") {
 	}
 }
 
+function registerSubscriptionHandlers() {
+	let schedulerStart;
+	const handle = (action, callback) => {
+		ipcMain.handle(`subscriptions:${action}`, (event, ...args) => {
+			const win = appState.mainWindow;
+			if (appState.isQuitting || !win || win.isDestroyed() || event.sender !== win.webContents ||
+				event.senderFrame !== win.webContents.mainFrame) {
+				throw new Error("Invalid subscription request.");
+			}
+			return callback(...args);
+		});
+	};
+	handle("configure", (options) => {
+		// The renderer resolves local binaries through the existing startup flow.
+		const { ytDlpPath, ffmpegPath, jsRuntimePath, cookieSource, browser, proxyMode, proxy } = options;
+		if (typeof ytDlpPath !== "string" || !path.isAbsolute(ytDlpPath)) {
+			throw new Error("yt-dlp is unavailable.");
+		}
+		subscriptionDownloads.configure({
+			ytDlpPath, ffmpegPath, jsRuntimePath, cookieSource, browser, proxyMode,
+			proxy: proxyMode === "custom" ? proxy : "",
+		});
+		schedulerStart ??= Promise.resolve().then(() => subscriptions.start()).catch((error) => {
+			schedulerStart = undefined;
+			throw error;
+		});
+		return schedulerStart;
+	});
+	for (const action of ["list", "create", "update", "remove", "check", "scan", "backfill"]) {
+		handle(action, (...args) => subscriptions[action](...args));
+	}
+	const jsonFilters = [{ name: "JSON", extensions: ["json"] }];
+	handle("export-backup", async () => {
+		const { canceled, filePath } = await dialog.showSaveDialog(appState.mainWindow, {
+			defaultPath: path.join(app.getPath("documents"), "ytDownloader-subscriptions.json"),
+			filters: jsonFilters,
+		});
+		if (canceled || !filePath) return false;
+		const directory = await fs.realpath(path.dirname(filePath));
+		const destination = path.join(directory, path.basename(filePath));
+		const activeFile = path.join(await fs.realpath(USER_DATA_PATH), path.basename(SUBSCRIPTIONS_FILE_PATH));
+		if (path.relative(activeFile, destination) === "") {
+			throw new Error(i18n("subscriptionsBackupDifferentFile"));
+		}
+		const contents = JSON.stringify(await subscriptions.exportBackup(), null, 2) + "\n";
+		if (Buffer.byteLength(contents) > MAX_SUBSCRIPTION_BACKUP_BYTES) {
+			throw new Error(i18n("subscriptionsBackupTooLarge"));
+		}
+		const temporary = path.join(directory, `.ytdownloader-backup-${randomUUID()}.tmp`);
+		try {
+			await fs.writeFile(temporary, contents, { flag: "wx", mode: 0o600 });
+			await fs.rename(temporary, destination);
+		} finally {
+			await fs.unlink(temporary).catch(() => {});
+		}
+		return true;
+	});
+	handle("import-backup", async () => {
+		const { canceled, filePaths } = await dialog.showOpenDialog(appState.mainWindow, {
+			properties: ["openFile"],
+			filters: jsonFilters,
+		});
+		if (canceled || !filePaths[0]) return null;
+		const file = await fs.open(filePaths[0], "r");
+		let data;
+		try {
+			const metadata = await file.stat();
+			if (!metadata.isFile()) throw new Error(i18n("subscriptionsBackupChooseFile"));
+			const { size } = metadata;
+			if (size > MAX_SUBSCRIPTION_BACKUP_BYTES) throw new Error(i18n("subscriptionsBackupTooLarge"));
+			const contents = Buffer.alloc(size + 1);
+			let bytesRead = 0;
+			while (bytesRead < contents.length) {
+				const result = await file.read(contents, bytesRead, contents.length - bytesRead, bytesRead);
+				if (!result.bytesRead) break;
+				bytesRead += result.bytesRead;
+			}
+			if (bytesRead !== size) throw new Error(i18n("subscriptionsBackupFileChanged"));
+			try {
+				data = JSON.parse(contents.toString("utf8", 0, bytesRead).replace(/^\uFEFF/, ""));
+			} catch {
+				throw new Error(i18n("subscriptionsBackupInvalidJson"));
+			}
+		} finally {
+			await file.close();
+		}
+		return subscriptions.importBackup(data);
+	});
+	handle("pick-directory", async (currentDirectory) => {
+		const { canceled, filePaths } = await dialog.showOpenDialog(appState.mainWindow, {
+			defaultPath: typeof currentDirectory === "string" && currentDirectory
+				? currentDirectory : app.getPath("downloads"),
+			properties: ["openDirectory", "createDirectory"],
+		});
+		return canceled ? null : filePaths[0] ?? null;
+	});
+}
+
 function registerIpcHandlers() {
+	registerSubscriptionHandlers();
 	// Reuse the main process filesystem pool for startup probes.
 	ipcMain.handle("access-path", ({ sender }, file, mode) => {
 		if (sender !== appState.mainWindow?.webContents || typeof file !== "string") {
@@ -449,6 +604,7 @@ function registerIpcHandlers() {
 	});
 
 	ipcMain.on("install-update", (_event, opts = {}) => {
+		if (appState.isQuitting) return;
 		const isSilent = opts.isSilent !== undefined ? opts.isSilent : true;
 		const isForceRunAfter = opts.isForceRunAfter !== undefined ? opts.isForceRunAfter : true;
 		getAutoUpdater().quitAndInstall(isSilent, isForceRunAfter);
@@ -483,7 +639,8 @@ function registerIpcHandlers() {
 
 	ipcMain.handle("open-folder", async (_event, folderPath) => {
 		try {
-			await fs.stat(folderPath);
+			const folder = await fs.stat(folderPath);
+			if (!folder.isDirectory()) return { success: false, error: i18n("unableToAccessDir") };
 			const result = await shell.openPath(folderPath);
 			if (result) {
 				return { success: false, error: result };
@@ -770,44 +927,29 @@ function registerIpcHandlers() {
 		appState.downloadHistory.exportAsCSV(),
 	);
 
-	ipcMain.handle(
-		"get-system-proxy",
-		async (_event, targetUrl = "https://youtube.com") => {
-			try {
-				const proxyInfo =
-					await session.defaultSession.resolveProxy(targetUrl);
+	ipcMain.handle("get-system-proxy", (_event, targetUrl) => resolveSystemProxy(targetUrl));
+}
 
-				const rule = String(proxyInfo)
-					.split(";")
-					.map((s) => s.trim())
-					.find((s) => s && s.toUpperCase() !== "DIRECT");
-
-				if (!rule) {
-					return null;
-				}
-
-				const [type, hostPort] = rule.split(/\s+/, 2);
-
-				if (!type || !hostPort) {
-					return null;
-				}
-
-				const protocol = {
-					PROXY: "http://",
-					HTTP: "http://",
-					HTTPS: "https://",
-					SOCKS: "socks5://",
-					SOCKS5: "socks5://",
-					SOCKS4: "socks4://",
-				}[type.toUpperCase()];
-
-				return protocol ? `${protocol}${hostPort}` : null;
-			} catch (error) {
-				console.error("Failed to get system proxy:", error);
-				return null;
-			}
-		},
-	);
+async function resolveSystemProxy(targetUrl = "https://youtube.com") {
+	try {
+		const proxyInfo = await session.defaultSession.resolveProxy(targetUrl);
+		const rule = String(proxyInfo).split(";").map((item) => item.trim())
+			.find((item) => item && item.toUpperCase() !== "DIRECT");
+		if (!rule) return null;
+		const [type, hostPort] = rule.split(/\s+/, 2);
+		const protocol = {
+			PROXY: "http://",
+			HTTP: "http://",
+			HTTPS: "https://",
+			SOCKS: "socks5://",
+			SOCKS5: "socks5://",
+			SOCKS4: "socks4://",
+		}[type.toUpperCase()];
+		return protocol && hostPort ? `${protocol}${hostPort}` : null;
+	} catch (error) {
+		console.error("Failed to get system proxy:", error);
+		return null;
+	}
 }
 
 function isZipBuild() {

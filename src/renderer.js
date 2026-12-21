@@ -276,6 +276,13 @@ class YtDownloaderApp {
 			window.addEventListener("ytdownloader-reload-binaries", () => {
 				this.reloadBinaries();
 			});
+			const updateSubscriptionSettings = (event) => {
+				if (event.target.closest?.("#view-preferences")) {
+					this._syncSubscriptionSettings();
+				}
+			};
+			document.addEventListener("input", updateSubscriptionSettings);
+			document.addEventListener("change", updateSubscriptionSettings);
 
 			// Defer background cleanup of orphaned temp files so it doesn't block startup
 			setTimeout(() => {
@@ -315,6 +322,31 @@ class YtDownloaderApp {
 		const ytDlp = mock || YTDlpWrap.new(ytDlpPath);
 		window.AppBinaries = { ytDlpPath, ytDlp, ffmpegPath, jsRuntimePath };
 		Object.assign(this.state, window.AppBinaries);
+		this._syncSubscriptionSettings();
+	}
+
+	_syncSubscriptionSettings() {
+		if (!this.state.ytDlpPath || window.electronAPI.isTest) return;
+		const keys = CONSTANTS.LOCAL_STORAGE_KEYS;
+		const savedBrowser = localStorage.getItem(keys.BROWSER_COOKIES);
+		const cookieSource = localStorage.getItem(keys.COOKIE_SOURCE) || (savedBrowser ? "browser" : "none");
+		const proxy = localStorage.getItem(keys.PROXY) || "";
+		const config = {
+			ytDlpPath: this.state.ytDlpPath,
+			ffmpegPath: this.state.ffmpegPath,
+			jsRuntimePath: this.state.jsRuntimePath,
+			browser: cookieSource === "browser" ? savedBrowser || "chrome" : "",
+			cookieSource,
+			proxy,
+			proxyMode: localStorage.getItem(keys.PROXY_MODE) || (proxy ? "custom" : "system"),
+		};
+		const snapshot = JSON.stringify(config);
+		if (snapshot === this.subscriptionSettingsSnapshot) return;
+		this.subscriptionSettingsSnapshot = snapshot;
+		ipcRenderer.invoke("subscriptions:configure", config).catch((error) => {
+			if (this.subscriptionSettingsSnapshot === snapshot) this.subscriptionSettingsSnapshot = null;
+			console.error("Could not configure subscriptions:", error);
+		});
 	}
 
 	/**

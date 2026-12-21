@@ -15,6 +15,7 @@ class DownloadHistory {
 		);
 		this.maxHistoryItems = 800;
 		this.history = [];
+		this.pendingWrite = Promise.resolve();
 		this.initialized = this._loadHistory().then((history) => {
 			this.history = history;
 		});
@@ -39,14 +40,11 @@ class DownloadHistory {
 	}
 
 	async _saveHistory() {
-		try {
-			await fs.promises.writeFile(
-				this.historyFile,
-				JSON.stringify(this.history, null, 2)
-			);
-		} catch (error) {
-			console.error("Error saving history:", error);
-		}
+		const snapshot = JSON.stringify(this.history, null, 2);
+		this.pendingWrite = this.pendingWrite
+			.then(() => fs.promises.writeFile(this.historyFile, snapshot))
+			.catch((error) => console.error("Error saving history:", error));
+		await this.pendingWrite;
 	}
 
 	async addDownload(downloadInfo) {
