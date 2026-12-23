@@ -104,7 +104,7 @@ jobs:
               if: matrix.target == 'macos-arm64'
               run: |
                   mkdir -p ffmpeg/bin
-                  curl -L https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_amd64 -o ffmpeg/bin/ffmpeg
+                  curl -L https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_arm64 -o ffmpeg/bin/ffmpeg
                   curl -L https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffprobe_macos_arm64 -o ffmpeg/bin/ffprobe
                   chmod +x ffmpeg/bin/ffmpeg
                   chmod +x ffmpeg/bin/ffprobe
@@ -121,4 +121,4 @@ jobs:
                   Move-Item -Path .\ffmpeg-n6.1-latest-win64-gpl-shared-6.1-lto -Destination .\ffmpeg
                   Remove-Item -Path ffmpeg_win64.zip
                   npm i
-                  npm run gh-windows
+                  npm run gh-windows
