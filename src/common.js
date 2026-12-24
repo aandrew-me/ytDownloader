@@ -4,6 +4,7 @@ const viewModules = {
 	"view-history": () => import("./history_ui.js"),
 	"view-compressor": () => import("./compressor.js"),
 	"view-preferences": () => import("./preferences.js"),
+	"view-subscriptions": () => import("./subscriptions_ui.js"),
 };
 
 export async function switchView(targetViewId) {
@@ -51,6 +52,10 @@ export async function switchView(targetViewId) {
 
 	if (targetViewId === "view-compressor" && typeof window.initCompressorGPU === "function") {
 		window.initCompressorGPU();
+	}
+
+	if (targetViewId === "view-subscriptions" && typeof window.loadSubscriptions === "function") {
+		window.loadSubscriptions();
 	}
 
 	if (targetViewId === "view-logs" && typeof window.updateLogsUI === "function") {
