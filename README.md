@@ -14,11 +14,11 @@ A free, open-source GUI video and audio downloader for Windows, macOS, and Linux
 
 ## Download
 
-<a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win.exe"><img src="https://user-images.githubusercontent.com/66430340/187172806-a8edd12a-ef58-4a05-96a3-99d7490b42f6.png" width="190" alt="Download for Windows"></a>
+<a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win.exe"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/win_exe.png" width="200" alt="Download for Windows"></a>
 <a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_arm64.dmg"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/download_mac_apple_silicon.png" width="200" alt="Download for macOS (Apple Silicon)"></a>
 <a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_x64.dmg"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/download_mac_intel.png" width="200" alt="Download for macOS (Intel)"></a>
-<a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Linux.AppImage"><img src="https://raw.githubusercontent.com/srevinsaju/get-appimage/master/static/badges/get-appimage-branding-blue.png" width="180" alt="Download AppImage for Linux"></a>
-<a href="https://flathub.org/apps/io.github.aandrew_me.ytdn"><img src="https://flathub.org/api/badge?svg&locale=en" width="180" alt="Get it on Flathub"></a>
+<a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Linux.AppImage"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/appimage.png" width="200" alt="Download AppImage for Linux"></a>
+<a href="https://flathub.org/apps/io.github.aandrew_me.ytdn"><img src="https://flathub.org/api/badge?svg&locale=en" width="165" alt="Get it on Flathub"></a>
 <a href="https://snapcraft.io/ytdownloader"><img src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" width="180" alt="Get it from the Snap Store"></a>
 <a href="https://apps.microsoft.com/detail/9pm2p40txw2s?referrer=appbadge&mode=full" target="_blank" rel="noopener noreferrer"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="210" alt="Get it from Microsoft Store"></a>
 <a href="https://community.chocolatey.org/packages/ytdownloader"><img src="https://github-production-user-asset-6210df.s3.amazonaws.com/66430340/238886537-7b2769fe-bd62-4921-a0eb-edf2eb06216d.png" width="200" alt="Install with Chocolatey"></a>
