@@ -220,18 +220,24 @@ test.describe("Preferences Page Tests", () => {
 		// Select browser cookies
 		await page.selectOption("#cookieSource", "browser");
 		await expect(page.locator("#browserSelectBox")).toBeVisible();
+		const hint = page.locator("#windowsCookieHint");
+		await expect(hint).toBeVisible({visible: os.platform() === "win32"});
+		await page.selectOption("#browser", "edge");
+		await expect(hint).toBeVisible({visible: os.platform() === "win32"});
 		await expect(page.locator("#netscapeCookiesBox")).toBeHidden();
 		let savedSource = await page.evaluate(() => localStorage.getItem("cookieSource"));
 		expect(savedSource).toBe("browser");
 
 		// Select browser name
 		await page.selectOption("#browser", "firefox");
+		await expect(hint).toBeHidden();
 		let savedBrowser = await page.evaluate(() => localStorage.getItem("browser"));
 		expect(savedBrowser).toBe("firefox");
 
 		// Select file cookies
 		await page.selectOption("#cookieSource", "file");
 		await expect(page.locator("#browserSelectBox")).toBeHidden();
+		await expect(hint).toBeHidden();
 		await expect(page.locator("#netscapeCookiesBox")).toBeVisible();
 		savedSource = await page.evaluate(() => localStorage.getItem("cookieSource"));
 		expect(savedSource).toBe("file");

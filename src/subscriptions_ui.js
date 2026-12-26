@@ -2,6 +2,8 @@
  * Subscriptions view UI
  */
 
+import { showError } from "./errors.js";
+
 const view = document.getElementById("view-subscriptions");
 const listEl = document.getElementById("subsList");
 const addForm = document.getElementById("subsAddForm");
@@ -301,8 +303,9 @@ function renderScanPanel(id) {
 	));
 
 	if (scan.error) {
-		const errorBox = el("p", "subs-scan-message", errorLine("scanFailed", scan.error));
-		errorBox.setAttribute("role", "alert");
+		const errorBox = el("div");
+		errorBox.id = `scanError-${id}`;
+		showError(errorBox, scan.error, {fallback: "scanFailed"});
 		panel.append(errorBox);
 		const actions = el("div", "subs-scan-actions");
 		actions.append(
@@ -446,8 +449,9 @@ function renderItem(item) {
 	card.append(dirRow);
 
 	if (item.error) {
-		const errorBox = el("p", "subs-inline-error", errorLine("statusError", item.error));
-		errorBox.setAttribute("role", "alert");
+		const errorBox = el("div");
+		errorBox.id = `subscriptionError-${id}`;
+		showError(errorBox, errorDetail(item.error), {fallback: "checkFailed"});
 		card.append(errorBox);
 	}
 	const actionError = state.errors.get(id);
@@ -532,6 +536,7 @@ function renderList(forceFocusKey) {
 		: active === document.body ? forceFocusKey || state.focusKey : "";
 
 	listEl.setAttribute("aria-busy", String(state.loading && !state.loaded));
+	const previousErrors = Array.from(listEl.querySelectorAll(".error-notice"), panel => panel.parentElement);
 	listEl.replaceChildren();
 
 	if (state.loading && !state.loaded) {
@@ -574,7 +579,16 @@ function renderList(forceFocusKey) {
 		for (const item of state.items) listEl.append(renderItem(item));
 	}
 
-	if (focusKey) restoreFocus(focusKey, selection);
+	// Both scan and subscription errors have stable, per-item container IDs.
+	for (const previous of previousErrors) {
+		const current = document.getElementById(previous.id);
+		if (!current || !listEl.contains(current)) continue;
+		if (current.querySelector("pre")?.textContent !== previous.querySelector("pre")?.textContent ||
+			current.querySelector(".error-message").textContent !== previous.querySelector(".error-message").textContent) continue;
+		current.replaceWith(previous);
+	}
+	if (inside && active.isConnected && !forceFocusKey) active.focus({preventScroll: true});
+	else if (focusKey) restoreFocus(focusKey, selection);
 }
 
 function renderBackupState() {

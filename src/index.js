@@ -2,7 +2,6 @@ import { getId } from "./utils.js";
 
 const videoToggle = getId("videoToggle");
 const audioToggle = getId("audioToggle");
-const incorrectMsg = getId("incorrectMsg");
 const loadingMsg = getId("loadingWrapper");
 
 

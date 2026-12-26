@@ -306,17 +306,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		openPath: (p) => shell.openPath(p),
 	},
 	clipboard: {
-		readText: async () => {
-			if (isTest) return window.__testClipboardText || "";
-			return await ipcRenderer.invoke("clipboard-read-text");
-		},
-		writeText: async (text) => {
-			if (isTest) {
-				window.__testClipboardText = text;
-			} else {
-				await ipcRenderer.invoke("clipboard-write-text", text);
-			}
-		},
+		readText: () => ipcRenderer.invoke("clipboard-read-text"),
+		writeText: (text) => ipcRenderer.invoke("clipboard-write-text", text),
 	},
 	path: {
 		join: (...args) => path.join(...args),

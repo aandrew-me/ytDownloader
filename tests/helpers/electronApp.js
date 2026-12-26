@@ -168,6 +168,11 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 			setTimeout(() => {
 				if (isClosed) return;
 				if (args.includes("-j") || args.includes("-J")) {
+					if (window.__mockMetadataError) {
+						stderrCbs.forEach((cb) => cb(window.__mockMetadataError));
+						(callbacks.close || []).forEach((cb) => cb(1));
+						return;
+					}
 					if (args.includes("--flat-playlist")) {
 						if (window.__mockPlaylistError) {
 							stderrCbs.forEach((cb) => cb(window.__mockPlaylistError));
@@ -220,6 +225,7 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 						(callbacks["progress"] || []).forEach((cb) =>
 							cb({ percent: 100 }),
 						);
+						if (window.__mockDownloadStderr) stderrCbs.forEach(cb => cb(window.__mockDownloadStderr));
 						const exitCode =
 							typeof window.__mockExitCode === "function"
 								? window.__mockExitCode(args)
@@ -287,6 +293,12 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 							"Duration: 00:01:00.00, start: 0.00, bitrate: 1000 kb/s\nframe=100 fps=30 q=23.0 size=1000kB time=00:00:30.00 bitrate=270.0kbits/s speed=1.5x",
 						),
 					);
+				}
+				if (window.__mockCompressionError && !args.includes("-show_entries")) {
+					stderrCbs.forEach((cb) => cb(window.__mockCompressionError));
+					(callbacks.exit || []).forEach((cb) => cb(1));
+					(callbacks.close || []).forEach((cb) => cb(1));
+					return;
 				}
 				(callbacks["exit"] || []).forEach((cb) => cb(0));
 				(callbacks["close"] || []).forEach((cb) => cb(0));

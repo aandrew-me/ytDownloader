@@ -751,7 +751,10 @@ function registerIpcHandlers() {
 		return null;
 	});
 
+	// Keep test clipboard data in memory while exercising the real preload bridge.
+	let testClipboardText = "";
 	ipcMain.handle("clipboard-read-text", async () => {
+		if (isTestEnv) return testClipboardText;
 		try {
 			return (await clipboard.readText()) || "";
 		} catch (error) {
@@ -761,6 +764,10 @@ function registerIpcHandlers() {
 	});
 
 	ipcMain.handle("clipboard-write-text", async (_event, text) => {
+		if (isTestEnv) {
+			testClipboardText = text;
+			return true;
+		}
 		try {
 			await clipboard.writeText(text || "");
 			return true;

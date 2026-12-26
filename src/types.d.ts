@@ -136,7 +136,7 @@ interface ElectronAPI {
     };
     clipboard: {
         readText(): string;
-        writeText(text: string): void;
+        writeText(text: string): Promise<boolean>;
     };
     YTDlpWrap: YTDlpWrapBridge;
     homedir: string;
