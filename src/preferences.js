@@ -440,7 +440,14 @@ function initPreferences() {
 		renderCookieBlocks();
 	});
 
+	function updateBrowserHint() {
+		const chromium = ["chrome", "chromium", "edge", "brave", "vivaldi"];
+		getId("windowsCookieHint").hidden = platform() !== "win32"
+			|| cookieSourceSelect.value !== "browser" || !chromium.includes(getId("browser").value);
+	}
+
 	function updateCookieSourceUI(source) {
+		updateBrowserHint();
 		if (flatpakEl) {
 			flatpakEl.style.display =
 				env && env.FLATPAK_ID && source === "browser" ? "block" : "none";
@@ -476,8 +483,10 @@ function initPreferences() {
 	const savedBrowser = localStorage.getItem("browser") || "chrome";
 	if (getId("browser")) {
 		getId("browser").value = savedBrowser;
+		updateBrowserHint();
 		getId("browser").addEventListener("change", (e) => {
 			localStorage.setItem("browser", e.target.value);
+			updateBrowserHint();
 		});
 	}
 

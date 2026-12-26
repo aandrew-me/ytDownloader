@@ -3,6 +3,7 @@
  */
 
 import { showPopup } from "./utils.js";
+import { clearError, showError } from "./errors.js";
 
 const { ipcRenderer, clipboard } = window.electronAPI || {};
 
@@ -16,6 +17,7 @@ let searchTimer;
 let requestId = 0;
 const view = document.getElementById("view-history");
 const list = document.getElementById("historyListContainer");
+const historyError = document.getElementById("historyError");
 
 view.addEventListener("view-hidden", () => {
 	requestId++;
@@ -37,6 +39,7 @@ function t(key, fallback) {
 export function loadHistory() {
 	if (!view.classList.contains("active")) return;
 	const request = ++requestId;
+	clearError(historyError);
 	ipcRenderer
 		.invoke("get-download-history")
 		.then((history) => {
@@ -46,7 +49,7 @@ export function loadHistory() {
 			updateStats();
 		})
 		.catch((error) => {
-			console.error("Failed to load download history:", error);
+			if (request === requestId) showError(historyError, error, {fallback: "errorHistory"});
 		});
 }
 
@@ -248,8 +251,13 @@ list.addEventListener("click", async (event) => {
 	} else if (button.matches(".delete-btn") && await showConfirmDialog(
 		t("confirmDeleteHistoryItem"), t("delete"),
 	)) {
-		await ipcRenderer.invoke("delete-history-item", item.id);
-		loadHistory();
+		try {
+			await ipcRenderer.invoke("delete-history-item", item.id);
+			loadHistory();
+		} catch (error) {
+			showError(historyError, error, {fallback: "failedToDeleteHistoryItem"});
+			historyError.scrollIntoView({block: "nearest"});
+		}
 	}
 });
 
@@ -346,7 +354,7 @@ function initHistory() {
 					.then(() => {
 						loadHistory();
 					})
-					.catch((err) => console.error("Failed to clear history:", err));
+					.catch(error => showError(historyError, error, {fallback: "errorHistory"}));
 			}
 		});
 	}

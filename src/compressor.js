@@ -1,4 +1,5 @@
 import { getId, formatBytes, getFfmpegPath, getFfprobePath, timeToSeconds } from "./utils.js";
+import { clearError, showError } from "./errors.js";
 
 const {
 	spawn,
@@ -141,6 +142,7 @@ dom.customFolderSelect.addEventListener("click", () => {
 });
 
 function updateSelectedFiles() {
+	clearError(getId("compressorError"));
 	if (files.length === 0) {
 		dom.selectedFilesDiv.textContent = i18n.__("noFilesSelected");
 		return;
@@ -161,7 +163,11 @@ dom.cancelBtn.addEventListener("click", cancelCompression);
 
 async function startCompression() {
 	if (isCompressing) return;
-	if (files.length === 0) return alert("Please select files first!");
+	if (files.length === 0) {
+		showError(getId("compressorError"), "", {fallback: "noFilesSelected"});
+		getId("compressorError").scrollIntoView({block: "nearest"});
+		return;
+	}
 
 	isCompressing = true;
 	isCancelled = false;
@@ -178,9 +184,9 @@ async function startCompression() {
 			const itemId = "f" + crypto.randomUUID().replace(/-/g, "");
 			currentItemId = itemId;
 
-			const outputPath = generateOutputPath(file, settings);
-
+			createProgressItem(file.name, "progress", i18n.__("processing"), itemId);
 			try {
+				const outputPath = generateOutputPath(file, settings);
 				await compressVideo(file, settings, itemId, outputPath);
 
 				if (isCancelled) {
@@ -199,13 +205,8 @@ async function startCompression() {
 					break; // Break loop if process was killed by cancel button
 				}
 
-				const errorElement = document.createElement("div");
-				errorElement.onclick = () => {
-					ipcRenderer.send("error_dialog", error.message);
-				};
-				errorElement.textContent = i18n.__("errorClickForDetails");
 				updateProgress("error", "", itemId);
-				getId(itemId + "_prog")?.appendChild(errorElement);
+				showError(getId(itemId + "_prog"), error, {fallback: "errorCompression"});
 			}
 		}
 	} finally {
@@ -308,13 +309,6 @@ async function compressVideo(file, settings, itemId, outputPath) {
 
 		let video_info = {duration: ""};
 		let stderrOutput = "";
-
-		createProgressItem(
-			path.basename(getFilePath(file)),
-			"progress",
-			"Starting...",
-			itemId,
-		);
 
 		child.stderr.on("data", (data) => {
 			const dataStr = data.toString();

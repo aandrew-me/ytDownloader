@@ -272,9 +272,7 @@
                         <span></span>
                     </div>
                 </div>
-                <p id="incorrectMsg"></p>
-                <button class="advancedToggle" id="errorBtn" data-translate="errorDetails">Error Details ▼</button>
-                <div id="errorDetails"></div>
+				<div id="homeError" data-suffix=""></div>
 
                 <!-- Empty State ("No downloads yet") -->
                 <div id="emptyStateHome" class="empty-state-card">
@@ -617,6 +615,7 @@
                     </div>
                 </div>
 
+				<div id="searchError" data-suffix="Search"></div>
                 <div id="searchResults" class="searchResults"></div>
             </section>
 
@@ -648,6 +647,7 @@
                     </button>
 
                     <!-- Empty State ("No downloads yet") -->
+					<div id="playlistError" data-suffix="Playlist"></div>
                     <div id="emptyStatePlaylist" class="empty-state-card">
                         <div class="empty-state-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="48" height="48">
@@ -926,12 +926,6 @@
                             </div>
                         </div>
 
-                        <!-- Error Message & Details Container -->
-                        <div class="playlist-error-container">
-                            <p id="incorrectMsgPlaylist" class="playlist-error-msg"></p>
-                            <button class="advancedToggle playlist-error-btn" id="errorBtnPlaylist" style="display: none;" data-translate="errorDetails">Error Details ▼</button>
-                            <div id="errorDetailsPlaylist" class="playlist-error-details" style="display: none;"></div>
-                        </div>
                     </div>
 
                     <div id="playlistStatusSection" class="playlist-status-section">
@@ -985,9 +979,7 @@
                         </div>
                     </div>
 
-                    <p id="incorrectMsgSelective"></p>
-                    <button class="advancedToggle" id="errorBtnSelective" style="display: none;" data-translate="errorDetails">Error Details ▼</button>
-                    <div id="errorDetailsSelective" style="display: none;"></div>
+					<div id="selectiveError" data-suffix="Selective"></div>
 
                     <!-- Empty State ("No downloads yet") -->
                     <div id="emptyStatePlaylistSelective" class="empty-state-card">
@@ -1247,6 +1239,7 @@
                         <label for="fileInput" class="fileinput-btn" data-translate="chooseFiles">Choose File(s)</label>
                         <div id="selected-files" data-translate="noFilesSelected">No files selected</div>
                     </div>
+					<div id="compressorError"></div>
 
                     <div class="main-quality-container">
                         <input type="hidden" id="video-quality" value="balanced">
@@ -1400,6 +1393,7 @@
                         </select>
                         <button id="clearAllBtn" class="danger-btn" data-translate="clearAllHistory">Clear All History</button>
                     </div>
+					<div id="historyError"></div>
                     <div id="historyListContainer" class="history-list"></div>
                 </div>
                 </template>
@@ -1639,7 +1633,7 @@
                     </div>
 
                     <div id="advancedTab" class="tab-content">
-                        <section id="outputTemplateBox" class="settings-section">
+						<section id="outputTemplateBox" class="settings-section" tabindex="-1" aria-labelledby="outputTemplateTxt">
                             <p id="outputTemplateTxt">
                                 <span data-translate="outputTemplates">Output Templates</span>
                                 <a id="learnMoreOutputTemplates" class="link-info" data-translate="learnMore">Learn more</a>
@@ -1735,7 +1729,7 @@
                                     <span id="cookieSourceTxt" data-translate="selectCookieSource">Select cookies source</span>
                                     <a id="learnMoreCookies" class="link-info" data-translate="learnMore">Learn more</a>
                                 </div>
-                                <select id="cookieSource">
+								<select id="cookieSource" aria-labelledby="cookieSourceTxt">
                                     <option value="none" id="none" data-translate="none">None</option>
                                     <option value="browser" data-translate="cookiesFromBrowser">Browser</option>
                                     <option value="file" data-translate="cookiesFromFile">File (Netscape format)</option>
@@ -1744,7 +1738,7 @@
 
                             <div class="prefBox" id="browserSelectBox">
                                 <span id="browserTxt" data-translate="selectBrowserForCookies">Select browser to use cookies from</span>
-                                <select id="browser">
+								<select id="browser" aria-labelledby="browserTxt">
                                     <option value="chrome">Chrome</option>
                                     <option value="firefox">Firefox</option>
                                     <option value="brave">Brave</option>
@@ -1754,6 +1748,7 @@
                                     <option value="vivaldi">Vivaldi</option>
                                 </select>
                             </div>
+							<p id="windowsCookieHint" data-translate="windowsCookieHint" role="status" hidden></p>
 
                             <div class="prefBox" id="netscapeCookiesBox" style="display: none; flex-direction: column; align-items: stretch; gap: 16px; width: 100%;">
                                 <div class="netscape-header-row" style="display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 38px;">
@@ -2173,6 +2168,33 @@
             </div>
         </div>
     </div>
+
+	<!-- Shared templates live outside page views because switchView consumes direct child templates. -->
+	<template id="errorTemplate">
+		<div class="error-notice">
+			<svg class="error-icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+				<circle cx="12" cy="12" r="10"/><path d="M12 7.5v5M12 16.5h.01"/>
+			</svg>
+			<div class="error-message" role="alert"><b></b><span></span></div>
+			<div class="error-actions">
+				<button class="error-toggle" type="button" aria-expanded="false">
+					<span></span>
+					<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+				</button>
+			</div>
+			<div class="error-drawer" inert>
+				<div>
+					<pre tabindex="0" dir="auto"></pre>
+					<button type="button" class="error-copy">
+						<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+							<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/>
+						</svg>
+						<span aria-live="polite"></span>
+					</button>
+				</div>
+			</div>
+		</div>
+	</template>
 
     <script>
         const os = window.electronAPI.os;

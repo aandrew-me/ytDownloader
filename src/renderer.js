@@ -23,6 +23,7 @@ import {
 	bridgeAbortSignal,
 } from "./utils.js";
 import {selectVideo, selectAudio} from "./index.js";
+import {bindCopy, clearError, explainError, settingsButton, showError, showInputError} from "./errors.js";
 
 const {
 	shell,
@@ -61,9 +62,6 @@ const CONSTANTS = {
 		SEARCH_BTN: "searchBtn",
 		SEARCH_RESULTS: "searchResults",
 		LOADING_WRAPPER: "loadingWrapper",
-		INCORRECT_MSG: "incorrectMsg",
-		ERROR_BTN: "errorBtn",
-		ERROR_DETAILS: "errorDetails",
 		PATH_DISPLAY: "path",
 		SELECT_LOCATION_BTN: "selectLocation",
 		DOWNLOAD_LIST: "list",
@@ -307,7 +305,7 @@ class YtDownloaderApp {
 			this.isInitialized = true;
 		} catch (error) {
 			console.error("Initialization failed:", error);
-			$(CONSTANTS.DOM_IDS.INCORRECT_MSG).textContent = error.message;
+			this._showError(error, "", "errorStartup");
 			const pasteBtn = $(CONSTANTS.DOM_IDS.PASTE_URL_BTN);
 			if (pasteBtn) pasteBtn.style.display = "none";
 		}
@@ -1490,13 +1488,6 @@ class YtDownloaderApp {
 			this._clearAllDownloaded(),
 		);
 
-		// Error details
-		$(CONSTANTS.DOM_IDS.ERROR_DETAILS)?.addEventListener("click", async (e) => {
-			// @ts-ignore
-			await clipboard.writeText(e.target.innerText);
-			this._showPopup(i18n.__("copiedText"), false);
-		});
-
 		$(CONSTANTS.DOM_IDS.QUIT_APP_BTN)?.addEventListener("click", () => {
 			ipcRenderer.send("quit", "quit");
 		});
@@ -1561,8 +1552,8 @@ class YtDownloaderApp {
 	 * @param {string} query The search terms.
 	 */
 	async searchYoutube(query) {
-		this._resetUIForNewLink();
-		$(CONSTANTS.DOM_IDS.SEARCH_RESULTS).innerHTML = "";
+		clearError($("searchError"));
+		$(CONSTANTS.DOM_IDS.SEARCH_RESULTS).replaceChildren();
 
 		const searchLoading =
 			document.getElementById("loadingWrapperSearch") ||
@@ -1571,7 +1562,7 @@ class YtDownloaderApp {
 		this.activeSearches++;
 
 		try {
-			await this._loadSettings("https://youtube.com");
+			await this._loadSettings("https://youtube.com", false);
 			const {proxy} = this.state.preferences;
 			const args = [
 				"--flat-playlist",
@@ -1610,8 +1601,12 @@ class YtDownloaderApp {
 					stderr += data;
 				});
 
-				process.on("close", () => {
+				process.on("close", (code) => {
 					window.removeEventListener("beforeunload", onBeforeUnload);
+					if (code !== 0 && !stdout.trim()) {
+						reject(new Error(stderr || `yt-dlp exited with code ${code}`));
+						return;
+					}
 					const items = [];
 					if (stdout) {
 						const lines = stdout.split(/\r?\n/);
@@ -1640,13 +1635,10 @@ class YtDownloaderApp {
 			this._renderSearchResults(results);
 		} catch (error) {
 			console.error("Search failed:", error);
-			$(CONSTANTS.DOM_IDS.INCORRECT_MSG).textContent = error.message;
+			showError($("searchError"), error, {fallback: "errorSearch"});
 		} finally {
 			this.activeSearches--;
 			if (searchLoading) searchLoading.style.display = "none";
-			$(CONSTANTS.DOM_IDS.LOADING_WRAPPER).style.display = "none";
-			const pasteBtn = $(CONSTANTS.DOM_IDS.PASTE_URL_BTN);
-			if (pasteBtn) pasteBtn.disabled = false;
 		}
 	}
 
@@ -1738,8 +1730,9 @@ class YtDownloaderApp {
 		if (pasteBtn) pasteBtn.disabled = true;
 		try {
 			const text = await clipboard.readText();
-			this.getInfo(text, true);
+			await this.getInfo(text, true);
 		} catch (error) {
+			this._showError(error, "", "errorLoad");
 			this.state.isFetchingInfo = false;
 			if (pasteBtn) pasteBtn.disabled = false;
 		}
@@ -1764,9 +1757,8 @@ class YtDownloaderApp {
 		try {
 			safeUrl = this.validateUrl(url);
 		} catch {
-			$(CONSTANTS.DOM_IDS.ERROR_BTN).textContent =
-				i18n.__("errorDetails") + " ◀";
-			this._showError(i18n.__("invalidUrl"), url);
+			showInputError($("homeError"), url);
+			this._updateEmptyStateUI();
 			this.state.isFetchingInfo = false;
 			if (pasteBtn) pasteBtn.disabled = false;
 
@@ -1780,13 +1772,11 @@ class YtDownloaderApp {
 			return;
 		}
 
-		await this._loadSettings(safeUrl);
-		this._defaultVideoToggle();
-		this._resetUIForNewLink();
-
-		this.state.videoInfo.url = safeUrl;
-
 		try {
+			await this._loadSettings(safeUrl);
+			this._defaultVideoToggle();
+			this._resetUIForNewLink();
+			this.state.videoInfo.url = safeUrl;
 			await this.waitForYtDlpUpdate($("processing"));
 			const metadata = await this._fetchVideoMetadata(safeUrl);
 			console.log("yt-dlp video info fetched:", {
@@ -1836,7 +1826,7 @@ class YtDownloaderApp {
 				this._displayInfoPanel();
 			}
 		} catch (error) {
-			console.log(error);
+			console.log(explainError(error).detail);
 			if (
 				error?.message &&
 				(error.message.includes("is a playlist") ||
@@ -1845,14 +1835,7 @@ class YtDownloaderApp {
 				this._redirectToPlaylist(url);
 				return;
 			}
-			if (
-				error.message.includes("js-runtimes") &&
-				error.message.includes("no such option")
-			) {
-				this._showError(i18n.__("ytDlpUpdateRequired"), url);
-			} else {
-				this._showError(error.message, url);
-			}
+			this._showError(error, url);
 		} finally {
 			this.state.isFetchingInfo = false;
 			$(CONSTANTS.DOM_IDS.LOADING_WRAPPER).style.display = "none";
@@ -1951,8 +1934,7 @@ class YtDownloaderApp {
 			const args = [
 				"-j",
 				"--no-playlist",
-				"--no-warnings",
-
+				// stderr can explain missing formats or expired cookies when metadata fails.
 				...(proxy ? ["--proxy", proxy] : []),
 
 				...this._getCookieArgs(),
@@ -2204,10 +2186,12 @@ class YtDownloaderApp {
 			}
 		}
 
+		let diagnostics = "";
 		let lastFfmpegSpeed = "";
 		downloadProcess.ytDlpProcess.stderr?.on?.("data", (data) => {
 			if (controller?.isPaused || controller?.signal?.aborted) return;
 			const dataStr = data.toString();
+			diagnostics = (diagnostics + dataStr).slice(-16000);
 
 			if (isTrimJob) {
 				const timeMatches = [
@@ -2318,6 +2302,7 @@ class YtDownloaderApp {
 					actualFilePath,
 					job,
 					controller,
+					diagnostics,
 				);
 			})
 			.once("error", (error) => {
@@ -2950,7 +2935,7 @@ class YtDownloaderApp {
 	/**
 	 * Handles the completion of a download process.
 	 */
-	_handleDownloadCompletion(code, randomId, actualFilePath, job, controller) {
+	_handleDownloadCompletion(code, randomId, actualFilePath, job, controller, diagnostics = "") {
 		const wasActive = this.state.downloadControllers.delete(randomId);
 		if (wasActive) {
 			this.state.currentDownloads = Math.max(
@@ -2979,7 +2964,7 @@ class YtDownloaderApp {
 			this._updateClearAllButton();
 		} else if (code !== null) {
 			this._handleDownloadError(
-				new Error(`Download process exited with code ${code}.`),
+				new Error(diagnostics.trim() || `Download process exited with code ${code}.`),
 				randomId,
 				controller,
 				wasActive,
@@ -3019,7 +3004,7 @@ class YtDownloaderApp {
 
 		if (
 			error.name === "AbortError" ||
-			error.message?.includes("AbortError") ||
+			error.code === "ABORT_ERR" ||
 			controller?.signal?.aborted
 		) {
 			console.log(`Download ${randomId} was aborted.`);
@@ -3041,12 +3026,12 @@ class YtDownloaderApp {
 		const statusEl = $(`${randomId}_status`) || $(`${randomId}_prog`);
 		const fillEl = $(`${randomId}_fill`);
 		const speedEl = $(`${randomId}_speed`);
-		const itemTitle = $(`${randomId}_title`)?.textContent || "Video";
-		const errorMessage = error?.message || String(error || "Unknown error");
+		const itemTitle = $(`${randomId}_title`)?.textContent || i18n.__("video");
+		const {title, detail: errorMessage} = explainError(error);
 
 		if (statusEl) {
-			statusEl.textContent = i18n.__("errorClickForDetails");
-			statusEl.title = i18n.__("errorDetails") || "Error Details";
+			statusEl.textContent = title;
+			statusEl.title = i18n.__("errorDetails");
 			statusEl.classList.add("status-error");
 			statusEl.setAttribute("role", "button");
 			statusEl.setAttribute("tabindex", "0");
@@ -4218,23 +4203,24 @@ class YtDownloaderApp {
 	 */
 	_showErrorModal(title, errorMessage) {
 		const existingModal = document.getElementById("errModalBackdrop");
-		if (existingModal) existingModal.remove();
+		if (existingModal) return;
 
-		const safeTitle = escapeHtml(title || "Download Error");
-		const safeErr = escapeHtml(errorMessage || "Unknown error occurred.");
+		const summary = explainError(errorMessage);
+		const safeTitle = escapeHtml(title);
+		const safeErr = escapeHtml(summary.detail);
 		const modalHTML = `
-            <div id="errModalBackdrop" class="cmd-modal-backdrop">
-                <div class="cmd-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="errModalTitle">
+			<dialog id="errModalBackdrop" class="cmd-modal-backdrop" aria-labelledby="errModalTitle">
+				<div class="cmd-modal-dialog">
                     <div class="cmd-modal-header">
-                        <div class="cmd-modal-title" id="errModalTitle" style="color: var(--redBtn, #ef4444);">
+						<div class="cmd-modal-title" id="errModalTitle">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="12" cy="12" r="10"></circle>
                                 <line x1="12" y1="8" x2="12" y2="12"></line>
                                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
                             </svg>
-                            <span>${i18n.__("errorDetails") || "Error Details"}</span>
+                            <span>${escapeHtml(summary.title)}</span>
                         </div>
-                        <button class="cmd-modal-close" id="errModalCloseBtn" aria-label="Close" title="${i18n.__("close") || "Close"}">
+                        <button class="cmd-modal-close" id="errModalCloseBtn" aria-label="${i18n.__("close")}" title="${i18n.__("close") || "Close"}">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
                                 <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -4242,8 +4228,9 @@ class YtDownloaderApp {
                         </button>
                     </div>
                     <div class="cmd-modal-body">
-                        <div style="font-size: 13px; font-weight: 500; opacity: 0.85; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${safeTitle}</div>
-                        <pre class="cmd-code-box err-code-box" id="errCodeText"><code>${safeErr}</code></pre>
+						<div class="error-item-title">${safeTitle}</div>
+						${summary.hint ? `<div>${escapeHtml(summary.hint)}</div>` : ""}
+						<pre class="cmd-code-box err-code-box" id="errCodeText" tabindex="0"><code>${safeErr}</code></pre>
                     </div>
                     <div class="cmd-modal-footer">
                         <button class="cmd-modal-btn cmd-modal-btn-close" id="errModalCancelBtn" type="button">${i18n.__("close") || "Close"}</button>
@@ -4252,14 +4239,15 @@ class YtDownloaderApp {
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                             </svg>
-                            <span id="errModalCopyText">${i18n.__("clickToCopy") || "Copy Error"}</span>
+							<span id="errModalCopyText" aria-live="polite"></span>
                         </button>
                     </div>
                 </div>
-            </div>`;
+			</dialog>`;
 
 		document.body.insertAdjacentHTML("beforeend", modalHTML);
 		const backdrop = document.getElementById("errModalBackdrop");
+		backdrop.showModal();
 
 		// Trigger entrance animation
 		requestAnimationFrame(() => {
@@ -4267,17 +4255,16 @@ class YtDownloaderApp {
 		});
 
 		const closeModal = () => {
-			backdrop?.classList.remove("active");
-			document.removeEventListener("keydown", onKeyDown);
-			setTimeout(() => backdrop?.remove(), 200);
+			backdrop.classList.remove("active");
+			setTimeout(() => {
+				backdrop.close();
+				backdrop.remove();
+			}, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200);
 		};
-
-		const onKeyDown = (e) => {
-			if (e.key === "Escape") {
-				closeModal();
-			}
-		};
-		document.addEventListener("keydown", onKeyDown);
+		backdrop.addEventListener("cancel", (event) => {
+			event.preventDefault();
+			closeModal();
+		});
 
 		document.getElementById("errModalCloseBtn")?.addEventListener("click", closeModal);
 		document.getElementById("errModalCancelBtn")?.addEventListener("click", closeModal);
@@ -4285,21 +4272,10 @@ class YtDownloaderApp {
 			if (e.target === backdrop) closeModal();
 		});
 
-		document.getElementById("errModalCopyBtn")?.addEventListener("click", () => {
-			const clipApi = window.electronAPI?.clipboard || clipboard;
-			const textToCopy = errorMessage || "";
-			if (clipApi) {
-				clipApi.writeText(textToCopy);
-			} else if (navigator?.clipboard?.writeText) {
-				navigator.clipboard.writeText(textToCopy);
-			}
-			const copyTextEl = document.getElementById("errModalCopyText");
-			if (copyTextEl) copyTextEl.textContent = i18n.__("copiedText") || "Copied!";
-			this._showPopup(i18n.__("copiedText") || "Copied text");
-			setTimeout(() => {
-				if (copyTextEl) copyTextEl.textContent = i18n.__("clickToCopy") || "Copy Error";
-			}, 2000);
-		});
+		if (summary.settings) {
+			backdrop.querySelector(".cmd-modal-footer").prepend(settingsButton(summary.settings, closeModal));
+		}
+		bindCopy(document.getElementById("errModalCopyBtn"), summary.detail);
 	}
 
 	/**
@@ -4676,32 +4652,17 @@ class YtDownloaderApp {
 	/**
 	 * Shows an error message in the main UI.
 	 */
-	_showError(errorMessage, url) {
-		$(CONSTANTS.DOM_IDS.INCORRECT_MSG).textContent =
-			i18n.__("errorNetworkOrUrl");
-		$(CONSTANTS.DOM_IDS.ERROR_BTN).style.display = "inline-block";
-		const errorDetails = $(CONSTANTS.DOM_IDS.ERROR_DETAILS);
-		errorDetails.textContent = "";
-		const strong = document.createElement("strong");
-		strong.textContent = `URL: ${url}`;
-		errorDetails.appendChild(strong);
-		errorDetails.appendChild(document.createElement("br"));
-		errorDetails.appendChild(document.createElement("br"));
-		errorDetails.appendChild(document.createTextNode(errorMessage));
-		errorDetails.title = i18n.__("clickToCopy");
+	_showError(error, url, fallback = "errorLoad") {
+		showError($("homeError"), error, {url, fallback});
+		this._updateEmptyStateUI();
 	}
 
 	/**
 	 * Clears error messages and hides error details in the main UI.
 	 */
 	_clearError() {
-		$(CONSTANTS.DOM_IDS.INCORRECT_MSG).textContent = "";
-		$(CONSTANTS.DOM_IDS.ERROR_BTN).style.display = "none";
-		const errorDetails = $(CONSTANTS.DOM_IDS.ERROR_DETAILS);
-		if (errorDetails) {
-			errorDetails.style.display = "none";
-			errorDetails.textContent = "";
-		}
+		clearError($("homeError"));
+		this._updateEmptyStateUI();
 	}
 
 	/**
@@ -5045,6 +5006,7 @@ class YtDownloaderApp {
 
 		if (emptyCard) {
 			if (
+				$("homeError").hasChildNodes() ||
 				hiddenPanelVisible ||
 				hasDownloadsInList ||
 				this.state.isBatchRunning
@@ -5223,10 +5185,8 @@ class YtDownloaderApp {
 		const urls = this._extractUrlsFromString(text);
 
 		if (urls.length === 0) {
-			this._showPopup(
-				i18n.__("invalidUrl") || "No valid URLs found",
-				true,
-			);
+			this._showError("", "", "errorInvalidLink");
+			textarea?.focus();
 			return;
 		}
 
@@ -5242,9 +5202,8 @@ class YtDownloaderApp {
 		if (stopBtn) stopBtn.style.display = "inline-flex";
 		if (textarea) textarea.disabled = true;
 
-		await this._loadSettings("https://youtube.com", false);
-
 		try {
+			await this._loadSettings("https://youtube.com", false);
 			for (const url of urls) {
 				if (signal.aborted) {
 					console.log("Batch process cancelled by user.");
@@ -5321,7 +5280,7 @@ class YtDownloaderApp {
 				await new Promise((resolve) => setTimeout(resolve, 300));
 			}
 		} catch (err) {
-			console.error("Batch download error:", err);
+			if (!signal.aborted) this._showError(err, "", "errorDownload");
 		} finally {
 			if (!signal.aborted) {
 				this.state.isBatchRunning = false;

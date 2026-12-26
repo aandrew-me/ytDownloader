@@ -286,24 +286,6 @@ getId("goToTop")?.addEventListener("click", () => {
 	window.scrollTo({top: 0, behavior: "smooth"});
 });
 
-// Showing and hiding error details
-export function toggleErrorDetails() {
-	if (!getId("errorDetails")) return;
-	const display = getComputedStyle(getId("errorDetails")).display;
-
-	if (display === "none") {
-		getId("errorDetails").style.display = "block";
-		// @ts-ignore
-		if (getId("errorBtn")) getId("errorBtn").textContent = (window.i18n?.__("errorDetails") || "Error Details") + " ▼";
-	} else {
-		getId("errorDetails").style.display = "none";
-		// @ts-ignore
-		if (getId("errorBtn")) getId("errorBtn").textContent = (window.i18n?.__("errorDetails") || "Error Details") + " ◀";
-	}
-}
-window.toggleErrorDetails = toggleErrorDetails;
-
-getId("errorBtn")?.addEventListener("click", toggleErrorDetails);
 getId("advancedVideoToggle")?.addEventListener("click", advancedToggle);
 getId("advancedAudioToggle")?.addEventListener("click", advancedToggle);
 
