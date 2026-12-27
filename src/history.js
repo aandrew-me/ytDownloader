@@ -58,6 +58,7 @@ class DownloadHistory {
 			filePath: downloadInfo.filePath || "",
 			fileSize: downloadInfo.fileSize || 0,
 			format: downloadInfo.format || "unknown",
+			mediaType: downloadInfo.mediaType,
 			thumbnail: downloadInfo.thumbnail || "",
 			duration: downloadInfo.duration || 0,
 			downloadDate: new Date().toISOString(),

@@ -4515,6 +4515,7 @@ class YtDownloaderApp {
 						filePath: fullPath,
 						fileSize: fileSize,
 						format: ext,
+						mediaType: job?.type,
 						thumbnail: thumbnail,
 						duration: itemDuration,
 					})

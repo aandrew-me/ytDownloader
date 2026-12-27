@@ -81,6 +81,7 @@ test("the subscription worker lists channel videos and records the final downloa
 			filePath: expectedPath,
 			filename: path.basename(expectedPath),
 			format: "mp4",
+			mediaType: "video",
 			fileSize: 5,
 		}]);
 	} finally {

@@ -224,6 +224,7 @@ test.describe("Preferences Page Tests", () => {
 		await page.click('[data-tab="advanced"]');
 		const target = page.locator("#templateTarget");
 		const reset = page.locator("#resetAudioFilenameTemplate");
+		await expect(page.locator('[data-translate="presetDefault"]')).toHaveText("Title");
 		await expect(target).toHaveText("Audio filename template");
 		await expect(reset).toBeDisabled();
 		await page.click('[data-translate="presetUploader"]');

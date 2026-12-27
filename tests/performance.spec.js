@@ -54,7 +54,8 @@ test("history keeps the current page after deletion and clamps to the last avail
 				ipcMain.removeHandler(channel);
 			}
 			ipcMain.handle("get-download-history", () => history);
-			ipcMain.handle("show-confirm-dialog", () => true);
+			// Single-entry removal must work even when confirmations are declined.
+			ipcMain.handle("show-confirm-dialog", () => false);
 			ipcMain.handle("delete-history-item", (_, id) => {
 				history = history.filter((item) => item.id !== id);
 			});
@@ -64,11 +65,13 @@ test("history keeps the current page after deletion and clamps to the last avail
 		const currentPage = page.locator('.history-pages [aria-current="page"]');
 		await page.locator(".history-pages button").last().click();
 		await expect(rows).toHaveCount(2);
+		await rows.last().locator(".history-more").click();
 		await rows.last().locator(".delete-btn").click();
 		await expect(rows).toHaveCount(1);
 		await expect(currentPage).toHaveText("3");
 		await expect(rows.first()).toContainText("Video 100");
 
+		await rows.first().locator(".history-more").click();
 		await rows.first().locator(".delete-btn").click();
 		await expect(currentPage).toHaveText("2");
 		await expect(rows.first()).toContainText("Video 50");

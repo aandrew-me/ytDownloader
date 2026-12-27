@@ -1094,6 +1094,7 @@ const playlistDownloader = {
 					title: entry.title,
 					url: entry.url,
 					format: entry.type === "video" ? (entry.format || "mp4") : (entry.audioExt || "mp3"),
+					mediaType: entry.type,
 					thumbnail: entry.thumbnail,
 					duration: entry.duration,
 					filePath: this.state.downloadDir,

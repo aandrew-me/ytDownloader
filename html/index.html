@@ -1385,17 +1385,38 @@
             <section id="view-history" class="page-view hidden">
                 <template>
                 <div class="history-container">
-                    <div class="history-controls">
-                        <input type="text" id="searchBox" data-translate-placeholder="searchByTitleOrUrl" placeholder="Search by title or URL...">
-                        <select id="formatFilter">
-                            <option data-translate="allFormats" value="">All Formats</option>
-                            <option value="mp4">MP4</option>
-                            <option value="mp3">MP3</option>
-                            <option value="m4a">M4A</option>
-                            <option value="webm">WebM</option>
-                        </select>
-                        <button id="clearAllBtn" class="danger-btn" data-translate="clearAllHistory">Clear All History</button>
-                    </div>
+					<header class="history-toolbar">
+						<div class="history-heading">
+							<h1 data-translate="history"></h1>
+							<span id="historyCount" aria-live="polite"></span>
+							<button class="history-icon" popovertarget="historyMenu" data-translate-title="moreOptions">
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path id="historyDots" d="M5 12h.2M12 12h.2M19 12h.2" stroke-width="3.5"/></svg>
+							</button>
+							<div id="historyMenu" class="history-menu" popover>
+								<button id="clearAllBtn" autofocus data-translate="clearAllHistory"></button>
+							</div>
+						</div>
+						<div class="history-controls">
+							<label class="history-search">
+								<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+								<input type="search" id="searchBox" data-translate-placeholder="searchByTitleOrUrl" data-translate-title="searchByTitleOrUrl">
+							</label>
+							<select id="formatFilter" data-translate-title="format">
+								<option data-translate="allFormats" value=""></option>
+							</select>
+							<select id="historySort" data-translate-title="searchSort">
+								<option value="newest" data-translate="searchNewest"></option>
+								<option value="oldest" data-translate="historyOldest"></option>
+								<option value="title" data-translate="title"></option>
+								<option value="size" data-translate="historyLargest"></option>
+							</select>
+						</div>
+						<div class="history-types">
+							<button data-type="" aria-pressed="true" data-translate="historyAll"></button>
+							<button data-type="video" aria-pressed="false" data-translate="video"></button>
+							<button data-type="audio" aria-pressed="false" data-translate="audio"></button>
+						</div>
+					</header>
 					<div id="historyError"></div>
                     <div id="historyListContainer" class="history-list"></div>
                 </div>
