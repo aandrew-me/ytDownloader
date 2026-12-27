@@ -15,7 +15,8 @@ const {
 	windowsStore,
 } = window.electronAPI;
 
-function initPreferencesUI() {
+function initPreferencesUI(syncTemplateTarget) {
+	const scrollPane = getId("view-preferences").closest(".main-content-wrapper");
 	const tabButtons = document.querySelectorAll(".tab-btn");
 	const tabContents = document.querySelectorAll(".tab-content");
 
@@ -25,6 +26,7 @@ function initPreferencesUI() {
 			tabContents.forEach((content) => content.classList.remove("active"));
 
 			button.classList.add("active");
+			scrollPane.scrollTop = 0;
 			const targetTab = getId(`${button.dataset.tab}Tab`);
 			if (targetTab) targetTab.classList.add("active");
 			if (button.dataset.tab === "dependencies") initDependenciesTab();
@@ -33,8 +35,19 @@ function initPreferencesUI() {
 
 	const searchInput = getId("settingsSearch");
 	if (searchInput) {
-		searchInput.addEventListener("input", (e) => {
-			const query = e.target.value.toLowerCase().trim();
+		const emptyState = getId("settingsEmpty");
+		function clearSearch() {
+			searchInput.value = "";
+			searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+			searchInput.focus();
+		}
+		getId("settingsSearchReset").addEventListener("click", clearSearch);
+		getId("clearSettingsSearch").addEventListener("click", clearSearch);
+		searchInput.addEventListener("input", () => {
+			scrollPane.scrollTop = 0;
+			const term = searchInput.value.trim();
+			const query = term.toLowerCase();
+			let hasMatches = false;
 			const tabContainer = document.querySelector(".tab-container");
 			const tabContents = document.querySelectorAll(".tab-content");
 			const structuralSections = document.querySelectorAll(".settings-section, .dep-card");
@@ -96,6 +109,7 @@ function initPreferencesUI() {
 					}
 
 					if (visibleChildrenCount > 0 || headerMatches) {
+						hasMatches = true;
 						if (section.matches(".dep-card")) initDependenciesTab();
 						section.classList.remove("item-hidden");
 					} else {
@@ -114,11 +128,18 @@ function initPreferencesUI() {
 					)
 					.forEach((item) => item.classList.remove("item-hidden"));
 			}
+			emptyState.hidden = !term || hasMatches;
+			if (!emptyState.hidden) {
+				getId("settingsEmptyHint").textContent = window.i18n.__("settingsEmptyHint")
+					.replace("{query}", () => term);
+			}
+			syncTemplateTarget();
 		});
 	}
 }
 
 function initPreferences() {
+	initPreferencesUI(syncTemplateTarget);
 	let downloadPath =
 		localStorage.getItem("downloadPath") || (homedir ? join(homedir(), "Downloads") : "");
 	const updateAllPathDisplays = (pathVal) => {
@@ -801,7 +822,6 @@ function initPreferences() {
 		backdropEl.scrollLeft = inputEl.scrollLeft;
 	}
 
-	// Dynamic configuration fields abstractions helper function
 	function bindInputToStorage(inputId, storageKey, fallbackValue, resetId, backdropId) {
 		const inputEl = getId(inputId);
 		if (!inputEl) return;
@@ -811,11 +831,16 @@ function initPreferences() {
 			inputEl.value = savedVal;
 		}
 
-		const updateInput = () => {
-			localStorage.setItem(storageKey, inputEl.value);
+		const reset = getId(resetId);
+		function renderTemplate() {
+			reset.disabled = inputEl.value === fallbackValue;
 			if (backdropId) {
 				updateInputHighlight(inputId, backdropId);
 			}
+		}
+		const updateInput = () => {
+			localStorage.setItem(storageKey, inputEl.value);
+			renderTemplate();
 		};
 		inputEl.addEventListener("input", updateInput);
 		inputEl.addEventListener("change", updateInput);
@@ -828,19 +853,12 @@ function initPreferences() {
 			inputEl.addEventListener("focus", () => updateInputHighlight(inputId, backdropId));
 		}
 
-		if (resetId) {
-			getId(resetId)?.addEventListener("click", () => {
-				inputEl.value = fallbackValue;
-				localStorage.setItem(storageKey, fallbackValue);
-				if (backdropId) {
-					updateInputHighlight(inputId, backdropId);
-				}
-			});
-		}
-
-		if (backdropId) {
-			updateInputHighlight(inputId, backdropId);
-		}
+		reset.addEventListener("click", () => {
+			inputEl.value = fallbackValue;
+			updateInput();
+			inputEl.focus();
+		});
+		renderTemplate();
 	}
 
 	bindInputToStorage(
@@ -873,22 +891,24 @@ function initPreferences() {
 	);
 
 	// Output template input tracker and Ctrl+Z preserving inserter
-	let lastFocusedTemplateInput = getId("filenameTemplateVideo") || getId("filenameTemplateAudio");
-	const templateInputIds = [
-		"filenameTemplateAudio",
-		"filenameTemplateVideo",
-		"filenameFormat",
-		"foldernameFormat",
-	];
-
-	templateInputIds.forEach((id) => {
-		const el = getId(id);
-		if (el) {
-			el.addEventListener("focus", () => {
-				lastFocusedTemplateInput = el;
-			});
+	const templates = [...document.querySelectorAll("#outputTemplateBox .highlighted-template-input")];
+	let templateTarget;
+	function syncTemplateTarget(input = templateTarget) {
+		const visible = el => !el.closest(".item-hidden");
+		templateTarget = input && visible(input) ? input : templates.find(visible);
+		for (const el of templates) {
+			el.closest(".outputTemplateItem").classList.toggle("is-target", el === templateTarget);
 		}
-	});
+		if (!templateTarget) return;
+		const label = templateTarget.closest(".outputTemplateItem").querySelector(".template-item-header span");
+		const target = getId("templateTarget");
+		target.dataset.translate = label.dataset.translate;
+		target.textContent = window.i18n.__(label.dataset.translate);
+	}
+	for (const el of templates) {
+		el.addEventListener("focus", () => syncTemplateTarget(el));
+	}
+	syncTemplateTarget();
 
 	function insertTextIntoInput(targetInput, textToInsert) {
 		if (!targetInput) return;
@@ -914,10 +934,7 @@ function initPreferences() {
 		chip.addEventListener("click", () => {
 			const tag = chip.getAttribute("data-tag");
 			if (!tag) return;
-			const targetInput =
-				lastFocusedTemplateInput ||
-				getId("filenameTemplateVideo") ||
-				getId("filenameTemplateAudio");
+			const targetInput = templateTarget;
 			insertTextIntoInput(targetInput, tag);
 		});
 	});
@@ -926,10 +943,7 @@ function initPreferences() {
 		btn.addEventListener("click", () => {
 			const preset = btn.getAttribute("data-preset");
 			if (!preset) return;
-			const targetInput =
-				lastFocusedTemplateInput ||
-				getId("filenameTemplateVideo") ||
-				getId("filenameTemplateAudio");
+			const targetInput = templateTarget;
 			if (!targetInput) return;
 
 			targetInput.focus();
@@ -1152,7 +1166,11 @@ function initPreferences() {
 		});
 	}
 
-	bindCheckboxToStorage("autoUpdateDisabled", "autoUpdate", "false", "true");
+	bindCheckboxToStorage("autoUpdateEnabled", "autoUpdate", "true", "false", null, true);
+	ipcRenderer.once("version", (_, version) => {
+		getId("installedVersion").textContent = version;
+	});
+	ipcRenderer.send("get-version");
 	bindCheckboxToStorage("showMoreFormats", "showMoreFormats", "true", "false");
 	bindCheckboxToStorage("embedThumbnail", "embedThumbnail", "true", "false", null, true);
 
@@ -1223,6 +1241,20 @@ function initDependenciesTab() {
 	const bundledText = () => (window.i18n ? window.i18n.__("bundled") : "Bundled");
 	const isTestMode = window.electronAPI && window.electronAPI.isTest;
 
+	function setDependencyPath(el, path) {
+		if (!el) return;
+		el.textContent = path;
+		el.title = path;
+		el.parentElement.querySelector(".copy-path").disabled = !path || path === notFoundText();
+	}
+	document.querySelectorAll(".copy-path").forEach(button => {
+		button.addEventListener("click", async () => {
+			const path = button.parentElement.querySelector(".path").textContent;
+			const copied = await window.electronAPI.clipboard.writeText(path).catch(() => false);
+			showPopup(window.i18n.__(copied ? "copiedText" : "tryAgain"), !copied);
+		});
+	});
+
 	let ytdlpVersionRequest = 0;
 	let ffmpegVersionRequest = 0;
 	async function checkYtdlp() {
@@ -1241,7 +1273,7 @@ function initDependenciesTab() {
 				versionEl.textContent = versionText;
 				versionEl.style.color = isError ? "var(--red, #ff5555)" : "";
 			}
-			if (pathEl) pathEl.textContent = pathText;
+			setDependencyPath(pathEl, pathText);
 			if (legacyVerEl) legacyVerEl.textContent = versionText;
 			if (legacyPathEl) legacyPathEl.textContent = pathText;
 		};
@@ -1291,7 +1323,7 @@ function initDependenciesTab() {
 				ffmpegVerEl.textContent = ver;
 				ffmpegVerEl.style.color = isErr ? "var(--red, #ff5555)" : "";
 			}
-			if (ffmpegPathEl) ffmpegPathEl.textContent = p;
+			setDependencyPath(ffmpegPathEl, p);
 		};
 		const setFfprobeUI = (ver, isErr) => {
 			if (request !== ffmpegVersionRequest) return;
@@ -1585,15 +1617,10 @@ function initDependenciesTab() {
 	refreshDependenciesLabels();
 }
 
-function startPreferences() {
-	initPreferencesUI();
-	initPreferences();
-}
-
 if (document.readyState === "loading") {
-	document.addEventListener("DOMContentLoaded", startPreferences);
+	document.addEventListener("DOMContentLoaded", initPreferences);
 } else {
-	startPreferences();
+	initPreferences();
 }
 
 document.addEventListener("translations-loaded", () => {

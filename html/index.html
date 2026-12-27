@@ -1408,8 +1408,13 @@
                 <header class="main-header">
                     <div class="header-core">
                         <div class="search-wrapper">
-                            <span class="search-icon">&#128269;</span>
+                            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
                             <input type="search" data-translate-placeholder="searchSettings" id="settingsSearch" placeholder="Search settings...">
+                            <button type="button" id="settingsSearchReset" aria-labelledby="clearSettingsSearch" data-translate-title="clearSettingsSearch">
+                                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                                    <path d="m5 5 10 10M15 5 5 15"/>
+                                </svg>
+                            </button>
                         </div>
                     </div>
                     <nav class="tab-container">
@@ -1421,22 +1426,43 @@
                 </header>
 
                 <main class="settings-container">
+                    <div id="settingsEmpty" hidden>
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="10" cy="10" r="7.5"/>
+                            <path d="m16 16 5.5 5.5M8 8l4 4m0-4-4 4"/>
+                        </svg>
+                        <div role="status" aria-atomic="true">
+                            <h2 data-translate="noSettingsFound"></h2>
+                            <p id="settingsEmptyHint"></p>
+                        </div>
+                        <button type="button" class="btn neutral" id="clearSettingsSearch" data-translate="clearSettingsSearch"></button>
+                    </div>
                     <div id="generalTab" class="tab-content active">
                         <section class="settings-section">
-                            <div class="prefBox title-box">
-                                <strong id="dlText" data-translate="downloadLocation">Download location</strong>
-                            </div>
+                            <h2 class="title-box" data-translate="navDownloads"></h2>
                             <div class="prefBox">
                                 <div class="label-group">
-                                    <span id="clText" data-translate="currentDownloadLocation">Current download location</span>
+                                    <span id="clText" data-translate="downloadLocation">Download folder</span>
                                     <span id="pathPref" class="path-display"></span>
                                 </div>
-                                <button id="selectLocationPref" class="btn greenBtn" data-translate="selectDownloadLocation">Select Download Location</button>
+                                <button id="selectLocationPref" class="btn neutral" data-translate="changeFolder">Change folder…</button>
                             </div>
                             <p id="msg"></p>
+                            <div class="prefBox">
+                                <span id="maxTxt" data-translate="maxActiveDownloads">Maximum number of active downloads</span>
+                                <input type="number" min="1" class="input input-num" id="maxDownloads" aria-labelledby="maxTxt" value="5">
+                            </div>
+                            <div class="prefBox">
+                                <div class="pref-label-group">
+                                    <span id="concurrentFragmentsTxt" data-translate="concurrentFragments">Concurrent fragments</span>
+                                    <p class="pref-subtitle" data-translate="concurrentFragmentsSubtitle">Number of simultaneous connection streams per video (default: 1)</p>
+                                </div>
+                                <input type="number" min="1" max="16" class="input input-num" id="concurrentFragments" aria-labelledby="concurrentFragmentsTxt" value="1">
+                            </div>
                         </section>
 
                         <section class="settings-section">
+                            <h2 class="title-box" data-translate="interfaceSettings"></h2>
                             <div class="prefBox">
                                 <label id="selectLn" for="selectLanguage" data-translate="selectLanguageRelaunch">Select Language</label>
                                 <select id="selectLanguage">
@@ -1466,15 +1492,12 @@
                                     <option value="zh-TW" data-html="<div class='lang-option-row'><span class='lang-native'>繁體中文</span><span class='lang-english'>Traditional Chinese</span></div>">繁體中文 (Traditional Chinese)</option>
                                 </select>
                             </div>
-                        </section>
-
-                        <section class="settings-section">
                             <div class="prefBox">
                                 <div class="pref-label-group">
                                     <span id="zoomLevelTxt" data-translate="zoomLevel">UI Zoom</span>
                                     <p class="pref-subtitle" data-translate="zoomLevelSubtitle">Adjust the interface scale</p>
                                 </div>
-                                <select id="zoomLevelSelect">
+                                <select id="zoomLevelSelect" aria-labelledby="zoomLevelTxt">
                                     <option value="0.75">75%</option>
                                     <option value="0.8">80%</option>
                                     <option value="0.9">90%</option>
@@ -1486,56 +1509,34 @@
                                     <option value="2">200%</option>
                                 </select>
                             </div>
-                        </section>
-
-                        <section class="settings-section">
-                            <div class="prefBox">
-                                <span id="maxTxt" data-translate="maxActiveDownloads">Maximum number of active downloads</span>
-                                <input type="number" min="1" class="input input-num" id="maxDownloads" value="5">
-                            </div>
-                        </section>
-
-                        <section class="settings-section">
-                            <div class="prefBox">
-                                <div class="pref-label-group">
-                                    <span id="concurrentFragmentsTxt" data-translate="concurrentFragments">Concurrent fragments</span>
-                                    <p class="pref-subtitle" data-translate="concurrentFragmentsSubtitle">Number of simultaneous connection streams per video (default: 1)</p>
-                                </div>
-                                <input type="number" min="1" max="16" class="input input-num" id="concurrentFragments" value="1">
-                            </div>
-                        </section>
-
-                        <section class="settings-section">
-                            <div class="prefBox">
-                                <span id="trayTxt" data-translate="closeAppToTray">Close to system tray</span>
-                                <label class="switch">
-                                    <input type="checkbox" id="closeToTray">
-                                    <span class="slider"></span>
-                                </label>
-                            </div>
-                        </section>
-
-                        <section class="settings-section">
                             <div class="prefBox">
                                 <div class="pref-label-group">
                                     <span id="autoScrollTxt" data-translate="autoScrollDownloads">Auto-scroll downloads</span>
                                     <p class="pref-subtitle" data-translate="autoScrollSubtitle">Automatically scroll to follow items currently downloading</p>
                                 </div>
                                 <label class="switch">
-                                    <input type="checkbox" id="autoScrollDownloads" checked>
+                                    <input type="checkbox" id="autoScrollDownloads" aria-labelledby="autoScrollTxt" checked>
                                     <span class="slider"></span>
                                 </label>
                             </div>
                         </section>
 
                         <section class="settings-section">
+                            <h2 class="title-box" data-translate="appBehavior"></h2>
+                            <div class="prefBox">
+                                <span id="trayTxt" data-translate="closeAppToTray">Close to system tray</span>
+                                <label class="switch">
+                                    <input type="checkbox" id="closeToTray" aria-labelledby="trayTxt">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
                             <div class="prefBox">
                                 <div class="pref-label-group">
-                                    <span data-translate="globalHotkeyEnabled">Enable global hotkey</span>
+                                    <span id="hotkeyLabel" data-translate="globalHotkeyEnabled">Enable global hotkey</span>
                                     <p class="pref-subtitle" data-translate="globalHotkeyDesc">Brings the app to focus and pastes your clipboard URL</p>
                                 </div>
                                 <label class="switch">
-                                    <input type="checkbox" id="globalHotkeyEnabled">
+                                    <input type="checkbox" id="globalHotkeyEnabled" aria-labelledby="hotkeyLabel">
                                     <span class="slider"></span>
                                 </label>
                             </div>
@@ -1546,16 +1547,13 @@
                         </section>
 
                         <section class="settings-section">
-                            <div class="prefBox title-box">
-                                <strong data-translate="updates">Updates</strong>
-                            </div>
+                            <h2 class="title-box" data-translate="updates">Updates</h2>
                             <div class="prefBox" id="autoUpdatesBox">
                                 <div class="pref-label-group">
-                                    <span id="autoUpdateTxt" data-translate="disableAutoUpdates">Disable auto updates</span>
-                                    <p class="pref-subtitle" data-translate="updatesSubtitle">Automatically check for updates on startup</p>
+                                    <label for="autoUpdateEnabled" id="autoUpdateTxt" data-translate="updatesSubtitle"></label>
                                 </div>
                                 <label class="switch">
-                                    <input type="checkbox" id="autoUpdateDisabled">
+                                    <input type="checkbox" id="autoUpdateEnabled">
                                     <span class="slider"></span>
                                 </label>
                             </div>
@@ -1571,7 +1569,7 @@
                             </div>
                             <div class="prefBox" id="manualUpdateBox">
                                 <div class="pref-label-group">
-                                    <span data-translate="checkForUpdates">Check for updates</span>
+                                    <span data-translate="currentVersion"></span> <span id="installedVersion"></span>
                                     <p id="updateCheckStatus" class="pref-subtitle"></p>
                                 </div>
                                 <button id="checkForUpdatesBtn" class="btn blueBtn" type="button" data-translate="checkForUpdates">Check for updates</button>
@@ -1581,9 +1579,10 @@
 
                     <div id="mediaTab" class="tab-content">
                         <section class="settings-section">
+                            <h2 class="title-box" data-translate="mediaDefaults"></h2>
                             <div class="prefBox">
                                 <span id="preferredVideoTxt" data-translate="preferredVideoQuality">Preferred video quality</span>
-                                <select id="preferredVideoQuality">
+                                <select id="preferredVideoQuality" aria-labelledby="preferredVideoTxt">
                                     <option value="144">144p</option>
                                     <option value="240">240p</option>
                                     <option value="360">360p</option>
@@ -1591,13 +1590,13 @@
                                     <option value="720">720p (HD)</option>
                                     <option value="1080" selected>1080p (FHD)</option>
                                     <option value="1440">1440p</option>
-                                    <option value="2160">2160p (4k)</option>
+                                    <option value="2160">2160p (4K)</option>
                                 </select>
                             </div>
 
                             <div class="prefBox">
                                 <span id="preferredVideoCodecTxt" data-translate="preferredVideoCodec">Preferred video codec</span>
-                                <select id="preferredVideoCodec">
+                                <select id="preferredVideoCodec" aria-labelledby="preferredVideoCodecTxt">
                                     <option value="avc1">H.264 (AVC)</option>
                                     <option value="av01">AV1</option>
                                     <option value="vp9">VP9</option>
@@ -1607,21 +1606,24 @@
 
                             <div class="prefBox">
                                 <span id="preferredAudioTxt" data-translate="preferredAudioFormat">Preferred audio format</span>
-                                <select id="preferredAudioQuality">
-                                    <option value="mp3">Mp3</option>
-                                    <option value="aac">Aac</option>
-                                    <option value="m4a">M4a</option>
+                                <select id="preferredAudioQuality" aria-labelledby="preferredAudioTxt">
+                                    <option value="mp3">MP3</option>
+                                    <option value="aac">AAC</option>
+                                    <option value="m4a">M4A</option>
                                     <option value="opus">Opus</option>
-                                    <option value="wav">Wav</option>
-                                    <option value="alac">Alac</option>
-                                    <option value="flac">Flac</option>
+                                    <option value="wav">WAV</option>
+                                    <option value="alac">ALAC</option>
+                                    <option value="flac">FLAC</option>
                                 </select>
                             </div>
 
                             <div class="prefBox">
-                                <span id="showMoreFormatsTxt" data-translate="showMoreFormatOptions">Show more format options</span>
+                                <div class="pref-label-group">
+                                    <span id="showMoreFormatsTxt" data-translate="showMoreFormatOptions">Show more format options</span>
+                                    <p class="pref-subtitle" data-translate="moreFormatsHint"></p>
+                                </div>
                                 <label class="switch">
-                                    <input type="checkbox" id="showMoreFormats">
+                                    <input type="checkbox" id="showMoreFormats" aria-labelledby="showMoreFormatsTxt">
                                     <span class="slider"></span>
                                 </label>
                             </div>
@@ -1629,7 +1631,7 @@
                             <div class="prefBox">
                                 <span id="embedThumbnailTxt" data-translate="embedThumbnail">Embed thumbnail</span>
                                 <label class="switch">
-                                    <input type="checkbox" id="embedThumbnail">
+                                    <input type="checkbox" id="embedThumbnail" aria-labelledby="embedThumbnailTxt">
                                     <span class="slider"></span>
                                 </label>
                             </div>
@@ -1644,31 +1646,32 @@
                             </p>
 
                             <div class="template-tags-helper">
+                                <strong id="templateTarget" aria-live="polite"></strong>
                                 <div class="template-helper-group">
                                     <span class="template-tags-label" data-translate="clickTagToInsert">Quick Insert Tags:</span>
                                     <div class="template-tags-container">
-                                        <button type="button" class="template-tag-chip" data-tag="%(title)s" title="Video/Audio Title">%(title)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(ext)s" title="File Extension">%(ext)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(uploader)s" title="Uploader / Channel">%(uploader)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(creator)s" title="Creator">%(creator)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(upload_date)s" title="Upload Date (YYYYMMDD)">%(upload_date)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(id)s" title="Video ID">%(id)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(resolution)s" title="Resolution (e.g. 1080p)">%(resolution)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(channel)s" title="Channel Name">%(channel)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(chapter)s" title="Chapter Title">%(chapter)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(playlist_title)s" title="Playlist Title">%(playlist_title)s</button>
-                                        <button type="button" class="template-tag-chip" data-tag="%(playlist_index)s" title="Playlist Item Index">%(playlist_index)s</button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(title)s" title="%(title)s" data-translate="title"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(ext)s" title="%(ext)s" data-translate="tagExtension"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(uploader)s" title="%(uploader)s" data-translate="tagUploader"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(creator)s" title="%(creator)s" data-translate="tagCreator"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(upload_date)s" title="%(upload_date)s" data-translate="date"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(id)s" title="%(id)s" data-translate="tagId"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(resolution)s" title="%(resolution)s" data-translate="resolution"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(channel)s" title="%(channel)s" data-translate="ytDlpChannel"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(chapter)s" title="%(chapter)s" data-translate="chapter"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(playlist_title)s" title="%(playlist_title)s" data-translate="tagPlaylist"></button>
+                                        <button type="button" class="template-tag-chip" data-tag="%(playlist_index)s" title="%(playlist_index)s" data-translate="tagIndex"></button>
                                     </div>
                                 </div>
 
                                 <div class="template-helper-group">
                                     <span class="template-tags-label" data-translate="presetTemplates">Common Presets:</span>
                                     <div class="template-presets-container">
-                                        <button type="button" class="template-preset-btn" data-preset="%(title)s.%(ext)s">Default</button>
-                                        <button type="button" class="template-preset-btn" data-preset="%(title)s [%(id)s].%(ext)s">Title + ID</button>
-                                        <button type="button" class="template-preset-btn" data-preset="%(uploader)s - %(title)s.%(ext)s">Uploader - Title</button>
-                                        <button type="button" class="template-preset-btn" data-preset="%(upload_date)s - %(title)s.%(ext)s">Date - Title</button>
-                                        <button type="button" class="template-preset-btn" data-preset="%(playlist_index)s - %(title)s.%(ext)s">Index - Title</button>
+                                        <button type="button" class="template-preset-btn" data-preset="%(title)s.%(ext)s" data-translate="presetDefault"></button>
+                                        <button type="button" class="template-preset-btn" data-preset="%(title)s [%(id)s].%(ext)s" data-translate="presetId"></button>
+                                        <button type="button" class="template-preset-btn" data-preset="%(uploader)s - %(title)s.%(ext)s" data-translate="presetUploader"></button>
+                                        <button type="button" class="template-preset-btn" data-preset="%(upload_date)s - %(title)s.%(ext)s" data-translate="presetDate"></button>
+                                        <button type="button" class="template-preset-btn" data-preset="%(playlist_index)s - %(title)s.%(ext)s" data-translate="presetIndex"></button>
                                     </div>
                                 </div>
                             </div>
@@ -1677,7 +1680,7 @@
                                 <div class="template-item-content">
                                     <div class="template-item-header">
                                         <span data-translate="audioFilenameTemplate">Filename template for audios</span>
-                                        <button class="btn redBtn sm" id="resetAudioFilenameTemplate" data-translate="resetToDefault">Reset</button>
+                                        <button class="btn neutral sm" id="resetAudioFilenameTemplate" data-translate="resetTemplate" data-translate-title="resetToDefault">Reset</button>
                                     </div>
                                     <div class="highlighted-input-wrapper">
                                         <div class="input-highlight-backdrop" id="backdropFilenameTemplateAudio" aria-hidden="true"></div>
@@ -1690,7 +1693,7 @@
                                 <div class="template-item-content">
                                     <div class="template-item-header">
                                         <span data-translate="videoFilenameTemplate">Filename template for videos</span>
-                                        <button class="btn redBtn sm" id="resetFilenameTemplateVideo" data-translate="resetToDefault">Reset</button>
+                                        <button class="btn neutral sm" id="resetFilenameTemplateVideo" data-translate="resetTemplate" data-translate-title="resetToDefault">Reset</button>
                                     </div>
                                     <div class="highlighted-input-wrapper">
                                         <div class="input-highlight-backdrop" id="backdropFilenameTemplateVideo" aria-hidden="true"></div>
@@ -1703,7 +1706,7 @@
                                 <div class="template-item-content">
                                     <div class="template-item-header">
                                         <span id="fileFormatTxt" data-translate="playlistFilenameFormat">Filename format for playlists</span>
-                                        <button class="btn redBtn sm" id="resetFilenameFormat" data-translate="resetToDefault">Reset</button>
+                                        <button class="btn neutral sm" id="resetFilenameFormat" data-translate="resetTemplate" data-translate-title="resetToDefault">Reset</button>
                                     </div>
                                     <div class="highlighted-input-wrapper">
                                         <div class="input-highlight-backdrop" id="backdropFilenameFormat" aria-hidden="true"></div>
@@ -1716,7 +1719,7 @@
                                 <div class="template-item-content">
                                     <div class="template-item-header">
                                         <span id="dirFormatTxt" data-translate="playlistFolderNameFormat">Folder name format for playlists</span>
-                                        <button class="btn redBtn sm" id="resetFoldernameFormat" data-translate="resetToDefault">Reset</button>
+                                        <button class="btn neutral sm" id="resetFoldernameFormat" data-translate="resetTemplate" data-translate-title="resetToDefault">Reset</button>
                                     </div>
                                     <div class="highlighted-input-wrapper">
                                         <div class="input-highlight-backdrop" id="backdropFoldernameFormat" aria-hidden="true"></div>
@@ -1901,6 +1904,7 @@
                                 <div class="dep-path-info">
                                     <span data-translate="path">Path:</span>
                                     <span id="depYtdlpPath" class="path"></span>
+                                    <button type="button" class="copy-path" data-translate-title="clickToCopy" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
                                 </div>
                                 <a href="#" id="linkYtdlpGithub" class="dep-github-link">
                                     <svg viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
@@ -1951,6 +1955,7 @@
                                 <div class="dep-path-info">
                                     <span data-translate="path">Path:</span>
                                     <span id="depFfmpegPath" class="path"></span>
+                                    <button type="button" class="copy-path" data-translate-title="clickToCopy" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
                                 </div>
                                 <a href="#" id="linkFfmpegWebsite" class="dep-github-link">
                                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
