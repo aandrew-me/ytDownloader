@@ -2020,6 +2020,11 @@ class YtDownloaderApp {
 		});
 	}
 
+	_changeDownloadCount(delta) {
+		this.state.currentDownloads = Math.max(0, this.state.currentDownloads + delta);
+		$("downloadCount").textContent = this.state.currentDownloads || "";
+	}
+
 	/**
 	 * Starts the download process for a given job.
 	 * @param {object} job The download job object.
@@ -2027,7 +2032,7 @@ class YtDownloaderApp {
 	 */
 	_startDownload(job, existingId = null) {
 		this._ensureJobCommand(job);
-		this.state.currentDownloads++;
+		this._changeDownloadCount(1);
 		const randomId =
 			existingId || "item_" + Math.random().toString(36).substring(2, 12);
 
@@ -2338,10 +2343,7 @@ class YtDownloaderApp {
 					const wasActive =
 						this.state.downloadControllers.delete(randomId);
 					if (wasActive) {
-						this.state.currentDownloads = Math.max(
-							0,
-							this.state.currentDownloads - 1,
-						);
+						this._changeDownloadCount(-1);
 						this._processQueue();
 					}
 					return;
@@ -2928,10 +2930,7 @@ class YtDownloaderApp {
 	_handleDownloadCompletion(code, randomId, actualFilePath, job, controller, diagnostics = "") {
 		const wasActive = this.state.downloadControllers.delete(randomId);
 		if (wasActive) {
-			this.state.currentDownloads = Math.max(
-				0,
-				this.state.currentDownloads - 1,
-			);
+			this._changeDownloadCount(-1);
 		}
 
 		if (controller?.isPaused) {
@@ -2981,10 +2980,7 @@ class YtDownloaderApp {
 		const removedController = this.state.downloadControllers.delete(randomId);
 		const isActive = wasActive || removedController;
 		if (removedController) {
-			this.state.currentDownloads = Math.max(
-				0,
-				this.state.currentDownloads - 1,
-			);
+			this._changeDownloadCount(-1);
 		}
 
 		if (controller?.isPaused) {

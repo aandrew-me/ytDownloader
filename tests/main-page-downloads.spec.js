@@ -204,7 +204,9 @@ test.describe("Main Page Download Tests", () => {
 		await triggerClick(page, "videoDownload");
 		await expect.poll(async () => (await getExecutedCommands(page)).length).toBe(2);
 		const pause = page.locator("#list .item .itemPause").first();
+		await expect(page.locator("#downloadCount")).toHaveText("1");
 		await pause.click();
+		await expect(page.locator("#downloadCount")).toBeEmpty();
 		await expect(pause).toHaveAttribute("title", /Resume/i);
 		await page.evaluate(() => { window.__mockStayInProgress = false; });
 		await pause.click();

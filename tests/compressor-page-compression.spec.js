@@ -35,7 +35,7 @@ test.describe("Compressor Page Tests", () => {
 	let page;
 
 	test.beforeEach(async () => {
-		const res = await launchApp();
+		const res = await launchApp({ sidebarCollapsed: "false", theme: "dark" });
 		electronApp = res.app;
 		page = res.page;
 		await page.waitForFunction(() => typeof window.switchView === "function");
@@ -47,6 +47,30 @@ test.describe("Compressor Page Tests", () => {
 		if (electronApp) {
 			await electronApp.close();
 		}
+	});
+
+	test("compression status is accessible and the dot moves with the sidebar", async () => {
+		await attachTestFile(page);
+		const button = page.locator("#compressorWin");
+		const dot = page.locator("#compressionActivity");
+		const toggle = page.locator("#sidebarCollapseBtn");
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		await expect(button).toHaveAccessibleName("Compressor");
+
+		// Hold the mock process timers so the job remains active during the checks.
+		await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+		await page.clock.pauseAt(new Date("2026-01-01T12:00:01Z"));
+		await page.locator("#compress-btn").click();
+		await expect(button).toHaveAccessibleName("Compressor Compression in progress");
+		await expect(dot).toBeVisible();
+		await expect(dot).toHaveCSS("background-color", "rgb(80, 140, 230)");
+		await expect(dot).toHaveCSS("position", "static");
+		await toggle.click();
+		await expect(dot).toHaveCSS("position", "absolute");
+		await expect(dot).toHaveCSS("width", "8px");
+		await page.clock.resume();
+		await expect(dot).toBeHidden();
+		await expect(button).toHaveAccessibleName("Compressor");
 	});
 
 	test("selected filenames are displayed literally", async () => {

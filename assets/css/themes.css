@@ -13,7 +13,8 @@
 	src: url("../fonts/Inter.ttf") format("truetype");
 }
 
-:root[theme="light"] {
+:root[theme="light"],
+.themeSelect option[value="light"]::before {
 	--background: #f0f2f7;
 	--text: #1a2035;
 	--box-main: #ffffff;
@@ -31,7 +32,8 @@
 	--blueBtn-bottom: rgb(44, 78, 180);
 }
 
-:root[theme="dark"] {
+:root[theme="dark"],
+.themeSelect option[value="dark"]::before {
 	--background: #17191e;
 	--text: rgb(220, 224, 235);
 	--box-main: #1e2127;
@@ -50,7 +52,8 @@
 	--border: none;
 }
 
-:root {
+:root,
+.themeSelect option[value="frappe"]::before {
 	--background: #232634;
 	--text: #e2e8ff;
 	--box-main: #303446;
@@ -66,7 +69,8 @@
 	--blueBtn: rgb(80, 128, 230);
 	--blueBtn-bottom: rgb(44, 78, 180);
 }
-:root[theme="onedark"] {
+:root[theme="onedark"],
+.themeSelect option[value="onedark"]::before {
 	--background: #282c34;
 	--text: #d2d6df;
 	--box-main: #3a3d46;
@@ -82,7 +86,8 @@
 	--blueBtn: rgb(80, 128, 230);
 	--blueBtn-bottom: rgb(44, 78, 180);
 }
-:root[theme="matrix"] {
+:root[theme="matrix"],
+.themeSelect option[value="matrix"]::before {
 	--background: #0d0208;
 	--text: #00ff41;
 	--box-main: #0c2216;
@@ -99,7 +104,8 @@
 	--blueBtn-bottom: #10701c;
 }
 
-:root[theme="github"] {
+:root[theme="github"],
+.themeSelect option[value="github"]::before {
 	--background: #f6f8fa;
 	--text: #292d31;
 	--box-main: #ffffff;
@@ -116,7 +122,8 @@
 	--blueBtn-bottom: #00428e;
 }
 
-:root[theme="latte"] {
+:root[theme="latte"],
+.themeSelect option[value="latte"]::before {
 	--background: #dce0e8;
 	--text: #4c4f69;
 	--box-main: #eff1f5;
@@ -133,7 +140,8 @@
 	--blueBtn-bottom: rgb(3, 49, 101);
 }
 
-:root[theme="solarized-dark"] {
+:root[theme="solarized-dark"],
+.themeSelect option[value="solarized-dark"]::before {
 	--background: #002b36;
 	--text: #a4b1b3;
 	--box-main: #003745;
@@ -149,7 +157,8 @@
 	--blueBtn: #268bd2;
 	--blueBtn-bottom: #2074b1;
 }
-:root[theme="gruvbox"] {
+:root[theme="gruvbox"],
+.themeSelect option[value="gruvbox"]::before {
 	--background: #242424;
 	--text: #fffefd;
 	--box-main: #32302f;

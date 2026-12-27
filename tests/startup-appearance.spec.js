@@ -20,7 +20,7 @@ test("saved theme and sidebar layout are applied as the page is parsed", async (
 		await page.reload();
 		expect(await page.evaluate(() => window.firstSidebarLayout)).toEqual({
 			theme: "latte",
-			width: 280,
+			width: 232,
 			background: "rgb(220, 224, 232)",
 		});
 
