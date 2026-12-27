@@ -173,6 +173,14 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 						(callbacks.close || []).forEach((cb) => cb(1));
 						return;
 					}
+					if (window.__mockSearch && args.at(-1).startsWith("ytsearch")) {
+						const start = Number(args[args.indexOf("--playlist-start") + 1]);
+						const end = Number(args.at(-1).match(/^ytsearch(\d+)/)[1]);
+						const rows = window.__mockSearch.slice(start - 1, end);
+						stdoutCbs.forEach(cb => cb(rows.map(item => JSON.stringify(item)).join("\n")));
+						(callbacks.close || []).forEach(cb => cb(0));
+						return;
+					}
 					if (args.includes("--flat-playlist")) {
 						if (window.__mockPlaylistError) {
 							stderrCbs.forEach((cb) => cb(window.__mockPlaylistError));

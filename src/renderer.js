@@ -1,3 +1,4 @@
+import {initSearch} from "./search.js";
 import { thumbnailArgs, startMediaDownload } from "./thumbnail.js";
 import {
 	getId as $,
@@ -59,9 +60,6 @@ const CONSTANTS = {
 	DOM_IDS: {
 		// Main UI
 		PASTE_URL_BTN: "pasteUrl",
-		SEARCH_INPUT: "searchQuery",
-		SEARCH_BTN: "searchBtn",
-		SEARCH_RESULTS: "searchResults",
 		LOADING_WRAPPER: "loadingWrapper",
 		PATH_DISPLAY: "path",
 		SELECT_LOCATION_BTN: "selectLocation",
@@ -1392,25 +1390,10 @@ class YtDownloaderApp {
 				this.state.batchPreset.format = e.target.value;
 			});
 
-		$(CONSTANTS.DOM_IDS.SEARCH_BTN)?.addEventListener("click", () => {
-			const query = $(CONSTANTS.DOM_IDS.SEARCH_INPUT).value.trim();
-			if (query) {
-				this.searchYoutube(query);
-			}
+		initSearch((query, start, end) => this.searchYoutube(query, start, end), (url) => {
+			window.switchView("view-home");
+			this.getInfo(url);
 		});
-		$(CONSTANTS.DOM_IDS.SEARCH_INPUT)?.addEventListener(
-			"keydown",
-			(event) => {
-				if (event.key === "Enter") {
-					const query = $(
-						CONSTANTS.DOM_IDS.SEARCH_INPUT,
-					).value.trim();
-					if (query) {
-						this.searchYoutube(query);
-					}
-				}
-			},
-		);
 		document.addEventListener("keydown", (event) => {
 			const viewHome = document.getElementById("view-home");
 			if (!viewHome || viewHome.classList.contains("hidden")) return;
@@ -1544,18 +1527,7 @@ class YtDownloaderApp {
 
 	// --- Public Methods ---
 
-	/**
-	 * Searches YouTube for the given query and displays the results.
-	 * @param {string} query The search terms.
-	 */
-	async searchYoutube(query) {
-		clearError($("searchError"));
-		$(CONSTANTS.DOM_IDS.SEARCH_RESULTS).replaceChildren();
-
-		const searchLoading =
-			document.getElementById("loadingWrapperSearch") ||
-			$(CONSTANTS.DOM_IDS.LOADING_WRAPPER);
-		if (searchLoading) searchLoading.style.display = "flex";
+	async searchYoutube(query, start, end) {
 		this.activeSearches++;
 
 		try {
@@ -1574,12 +1546,13 @@ class YtDownloaderApp {
 							this.state.jsRuntimePath,
 						]
 					: []),
+				"--playlist-start", String(start),
 				"--",
-				`ytsearch12:${query}`,
+				`ytsearch${end}:${query}`,
 			];
 
 			await this.waitForYtDlpUpdate($("processingSearch"));
-			const results = await new Promise((resolve, reject) => {
+			return await new Promise((resolve, reject) => {
 				const process = this.state.ytDlp.exec(args, {shell: false});
 				let stdout = "";
 				let stderr = "";
@@ -1628,92 +1601,9 @@ class YtDownloaderApp {
 					reject(err);
 				});
 			});
-
-			this._renderSearchResults(results);
-		} catch (error) {
-			console.error("Search failed:", error);
-			showError($("searchError"), error, {fallback: "errorSearch"});
 		} finally {
 			this.activeSearches--;
-			if (searchLoading) searchLoading.style.display = "none";
 		}
-	}
-
-	/**
-	 * Renders search results list.
-	 * @param {Array} results The list of search results from yt-dlp.
-	 */
-	_renderSearchResults(results) {
-		const container = $(CONSTANTS.DOM_IDS.SEARCH_RESULTS);
-		container.innerHTML = "";
-
-		if (!results || results.length === 0) {
-			const noResults = document.createElement("div");
-			noResults.style.padding = "20px";
-			noResults.textContent = i18n.__("noResultsFound");
-			container.appendChild(noResults);
-			return;
-		}
-
-		results.forEach((item) => {
-			if (!item.url && item.id) {
-				item.url = `https://www.youtube.com/watch?v=${item.id}`;
-			}
-			if (!item.url) return;
-
-			const card = document.createElement("div");
-			card.className = "searchResultItem";
-			card.addEventListener("click", () => {
-				if (window.switchView) {
-					window.switchView("view-home");
-				}
-				this.getInfo(item.url);
-			});
-
-			const thumbWrapper = document.createElement("div");
-			thumbWrapper.className = "searchResultThumbnailWrapper";
-
-			const img = document.createElement("img");
-			img.className = "searchResultThumbnail";
-			let thumbUrl = "../assets/images/icon.png";
-			if (item.thumbnails && item.thumbnails.length > 0) {
-				thumbUrl = item.thumbnails[0].url;
-			} else if (item.thumbnail) {
-				thumbUrl = item.thumbnail;
-			}
-			img.src = thumbUrl;
-			img.onerror = () => {
-				img.src = "../assets/images/icon.png";
-			};
-			thumbWrapper.appendChild(img);
-
-			if (item.duration || item.duration_string) {
-				const durationBadge = document.createElement("span");
-				durationBadge.className = "searchResultDuration";
-				durationBadge.textContent =
-					item.duration_string ||
-					this._formatTime(Math.ceil(item.duration));
-				thumbWrapper.appendChild(durationBadge);
-			}
-
-			card.appendChild(thumbWrapper);
-
-			const info = document.createElement("div");
-			info.className = "searchResultInfo";
-
-			const title = document.createElement("span");
-			title.className = "searchResultTitle";
-			title.textContent = item.title || "No Title";
-			info.appendChild(title);
-
-			const channel = document.createElement("span");
-			channel.className = "searchResultChannel";
-			channel.textContent = item.channel || item.uploader || "";
-			info.appendChild(channel);
-
-			card.appendChild(info);
-			container.appendChild(card);
-		});
 	}
 
 	/**

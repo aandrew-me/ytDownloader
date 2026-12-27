@@ -586,34 +586,40 @@
 
             <!-- View 2: YouTube Search -->
             <section id="view-search" class="page-view hidden">
-                <div class="modernSearchWrapper">
-                    <button id="searchBtn" class="modernSearchButton">
-                        <svg viewBox="0 0 24 24">
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                    </button>
-                    <input type="text" id="searchQuery" class="modernSearchInput" data-translate-placeholder="searchPlaceholder"
-                        placeholder="Search YouTube videos...">
-                </div>
-
-                <div id="loadingWrapperSearch" class="modern-loading-wrapper" style="display: none;">
-                    <div class="modern-loading-spinner" aria-hidden="true">
-                        <svg viewBox="0 0 38 38" class="spinner-svg">
-                            <circle class="spinner-track" cx="19" cy="19" r="15" fill="none" stroke-width="3.5"></circle>
-                            <circle class="spinner-head" cx="19" cy="19" r="15" fill="none" stroke-width="3.5" stroke-dasharray="70 40" stroke-linecap="round"></circle>
-                        </svg>
-                    </div>
-                    <span id="processingSearch" class="modern-loading-text" data-translate="processing">Loading</span>
-                    <div class="modern-loading-dots" aria-hidden="true">
-                        <span></span>
-                        <span></span>
-                        <span></span>
-                    </div>
-                </div>
-
+				<h1 data-translate="youtubeSearch"></h1>
+				<form id="searchForm">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+					<input type="search" id="searchQuery" autocomplete="off" data-translate-placeholder="searchPlaceholder">
+					<button id="searchBtn" type="submit" data-translate="searchButton"></button>
+				</form>
+				<div id="searchTools" hidden>
+					<span id="searchCount" role="status"></span>
+					<select id="searchDuration">
+						<option value="all" data-translate="duration"></option>
+						<option value="short">&lt; 4:00</option>
+						<option value="medium">4:00 – 20:00</option>
+						<option value="long">&gt; 20:00</option>
+					</select>
+					<select id="searchOrder">
+						<option value="relevance" data-translate="searchRelevance"></option>
+						<option value="date" data-translate="searchNewest"></option>
+						<option value="views" data-translate="searchViews"></option>
+					</select>
+				</div>
 				<div id="searchError" data-suffix="Search"></div>
-                <div id="searchResults" class="searchResults"></div>
+				<div id="searchScroll">
+					<div id="searchRecent"></div>
+					<div id="searchResults"></div>
+					<div id="searchLoading" hidden>
+						<span id="processingSearch" role="status" data-translate="searching"></span>
+						<div aria-hidden="true"></div><div aria-hidden="true"></div><div aria-hidden="true"></div>
+					</div>
+					<button id="searchMore" hidden></button>
+				</div>
+				<div id="searchMenu" popover>
+					<button id="searchCopy" data-translate="copyUrl"></button>
+					<button id="searchOpen" data-translate="searchOpenYoutube"></button>
+				</div>
             </section>
 
             <!-- View 3: Download Playlist -->
