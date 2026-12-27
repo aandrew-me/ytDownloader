@@ -255,6 +255,7 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory }) {
 
 			if (!url || !ENTRY_ID.test(entry.id)) throw new Error("invalidUrl");
 
+			const { type, format } = normalizeDownloadOptions(subscription.downloadOptions);
 			let output;
 			try {
 				output = await runYtDlp([
@@ -264,7 +265,7 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory }) {
 					"--no-overwrites",
 					"--windows-filenames",
 					...subscriptionFormatArgs(subscription.downloadOptions),
-					...thumbnailArgs(normalizeDownloadOptions(subscription.downloadOptions).format, settings?.embedThumbnail !== false),
+					...thumbnailArgs(format, settings?.embedThumbnail !== false),
 					"-P", subscription.directory,
 					"-o", `%(title).160s [${entry.id}].%(ext)s`,
 					"--print", "after_move:%(filepath)j",
@@ -283,6 +284,7 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory }) {
 				filePath,
 				filename: path.basename(filePath),
 				format: path.extname(filePath).slice(1),
+				mediaType: type,
 				fileSize,
 			}).catch((error) => {
 				console.warn("Could not add subscription download to history:", error);
