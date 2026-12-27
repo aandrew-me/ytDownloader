@@ -2306,9 +2306,12 @@ img {
 	margin-right: 10px;
 }
 
+#videoToggle {
+	background-color: var(--box-toggleOn);
+}
+
 #videoToggle,
 #videoTogglePlaylist {
-	background-color: var(--box-toggleOn);
 	margin-left: 10px;
 	margin-right: 2px;
 }

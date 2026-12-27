@@ -173,9 +173,6 @@ const playlistDownloader = {
 			if (this.ui.pathDisplay) {
 				this.ui.pathDisplay.textContent = this.state.downloadDir;
 			}
-			if (this.ui.videoToggle) {
-				this.ui.videoToggle.style.backgroundColor = "var(--box-toggleOn)";
-			}
 			this.updateVideoTypeVisibility();
 			this._updateEmptyStateUI();
 		};

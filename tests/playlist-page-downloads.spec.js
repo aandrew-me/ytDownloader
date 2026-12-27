@@ -39,6 +39,32 @@ test.describe("Playlist Page Download Tests", () => {
 		}
 	});
 
+	test("playlist highlights only the selected download type", async () => {
+		await page.evaluate(() => {
+			window.electronAPI.clipboard.writeText("https://www.youtube.com/playlist?list=PL123456789");
+		});
+		await triggerClick(page, "pasteLink");
+		await waitForPlaylistOptions(page);
+
+		const videoTab = page.locator("#videoTogglePlaylist");
+		const audioTab = page.locator("#audioTogglePlaylist");
+		const selectedColor = await videoTab.evaluate(tab => getComputedStyle(tab).backgroundColor);
+		const unselectedColor = await audioTab.evaluate(tab => getComputedStyle(tab).backgroundColor);
+		expect(selectedColor).not.toBe(unselectedColor);
+
+		await audioTab.click();
+		await expect(page.locator("#audioBox")).toBeVisible();
+		await expect(page.locator("#videoBox")).toBeHidden();
+		await expect(audioTab).toHaveCSS("background-color", selectedColor);
+		await expect(videoTab).toHaveCSS("background-color", unselectedColor);
+
+		await videoTab.click();
+		await expect(page.locator("#videoBox")).toBeVisible();
+		await expect(page.locator("#audioBox")).toBeHidden();
+		await expect(videoTab).toHaveCSS("background-color", selectedColor);
+		await expect(audioTab).toHaveCSS("background-color", unselectedColor);
+	});
+
 	test("playlist video download produces correct yt-dlp command", async () => {
 		const playlistUrl = "https://www.youtube.com/playlist?list=PL123456789";
 
