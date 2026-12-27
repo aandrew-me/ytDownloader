@@ -149,7 +149,7 @@ Translations into other languages are welcome. To update an existing translation
 
 ### Available languages ✅
 
-Arabic, Basque, Bengali, Chinese (Simplified), Chinese (Traditional), English, Finnish, French, German, Greek, Hindi, Hungarian, Italian, Japanese, Nepali, Persian, Polish, Portuguese (Brazil), Russian, Spanish, Turkish, Ukrainian, Vietnamese.
+Arabic, Basque, Bengali, Chinese (Simplified), Chinese (Traditional), English, Finnish, French, German, Greek, Hindi, Hungarian, Italian, Japanese, Nepali, Persian, Polish, Portuguese (Brazil), Portuguese (Portugal), Russian, Spanish, Turkish, Ukrainian, Vietnamese.
 
 <details>
 <summary>Contributors</summary>
