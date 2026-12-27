@@ -1,3 +1,4 @@
+import { thumbnailArgs, startMediaDownload } from "./thumbnail.js";
 import { getId, formatTime, escapeHtml, buildCodecFilter, isAutoScrollEnabled, setAutoScrollEnabled, scrollItemIntoView, parseCustomArgs, filterPlaylistArgs, bridgeAbortSignal } from "./utils.js";
 import { clearError, explainError, showError, showInputError } from "./errors.js";
 
@@ -1031,6 +1032,7 @@ const playlistDownloader = {
 				Number(localStorage.getItem("concurrentFragments")) ||
 				1;
 
+			const customArgs = filterPlaylistArgs(parseCustomArgs(this.config.customArgs)).filter(Boolean);
 			const args = [
 				"--no-playlist",
 				"-o",
@@ -1049,9 +1051,8 @@ const playlistDownloader = {
 				...(this.config.proxy
 					? ["--no-check-certificate", "--proxy", this.config.proxy]
 					: []),
-				...filterPlaylistArgs(
-					parseCustomArgs(this.config.customArgs),
-				),
+				...thumbnailArgs(entry.type === "video" ? entry.format : entry.audioExt || "mp3"),
+				...customArgs,
 				...formatArgs,
 				entry.url,
 			].filter(Boolean);
@@ -1059,13 +1060,10 @@ const playlistDownloader = {
 			console.log(`Command: ${this.state.ytDlpPath}`, args.join(" "));
 
 			try {
-				await new Promise((resolve, reject) => {
-					const proc = this.state.ytDlpWrap.exec(
-						args,
-						{ shell: false },
-						bridgeAbortSignal(abortController.signal),
+				const run = (command, recovery = null) => new Promise((resolve, reject) => {
+					const { proc, finishSingle, attempt } = startMediaDownload(
+						this.state.ytDlpWrap, command, abortController.signal, recovery?.attempt,
 					);
-
 					proc.on("progress", (prog) => {
 						if (!ownsRun()) return;
 						if (prog.percent) progress(prog.percent, prog.percent === 100
@@ -1077,12 +1075,17 @@ const playlistDownloader = {
 					proc.ytDlpProcess?.stderr?.on("data", data => {
 						stderr = (stderr + data).slice(-16000);
 					});
-					proc.on("error", reject);
-					proc.on("close", code => {
-						if (code === 0) resolve();
-						else reject(new Error(stderr || `yt-dlp exited with code ${code}`));
-					});
+					const done = async error => {
+						const retry = await finishSingle(Boolean(error) && ownsRun(), customArgs.length);
+						if (retry && ownsRun()) resolve(run(retry, { attempt, error }));
+						else if (!error && recovery && !attempt.recovered()) reject(recovery.error);
+						else if (error) reject(error);
+						else resolve();
+					};
+					proc.once("error", done);
+					proc.once("close", code => done(code === 0 ? null : new Error(stderr || "yt-dlp exited with code " + code)));
 				});
+				await run(args);
 				if (!ownsRun()) return;
 				entry.status = "completed";
 				this.selectiveState.completedCount++;
@@ -1170,7 +1173,8 @@ const playlistDownloader = {
 			this._updateEmptyStateUI();
 
 			this.state.currentAbortController = new AbortController();
-			const baseArgs = this.buildBaseArgs();
+			const customArgs = filterPlaylistArgs(parseCustomArgs(this.config.customArgs)).filter(Boolean);
+			const baseArgs = this.buildBaseArgs(type, customArgs);
 			let specificArgs = [];
 
 			switch (type) {
@@ -1198,19 +1202,15 @@ const playlistDownloader = {
 			await window.app.waitForYtDlpUpdate(this.ui.playlistNameDisplay, signal);
 			if (signal.aborted) return;
 			console.log(`Command: ${this.state.ytDlpPath}`, allArgs.join(" "));
-			this.state.currentDownloadProcess = this.state.ytDlpWrap.exec(
-				allArgs,
-				{ shell: false },
-				bridgeAbortSignal(signal),
-			);
-
-			this.handleDownloadEvents(this.state.currentDownloadProcess, type);
+			this.runBatch(allArgs, type, signal, null, customArgs.length);
 		} catch (error) {
 			this.showError(error);
 		}
 	},
 
-	buildBaseArgs() {
+	buildBaseArgs(type, customArgs) {
+		const format = type === "video" ? this.ui.videoTypeSelect.value
+			: type === "audio" ? this.ui.audioTypeSelect.value : null;
 		const { start, end } = this.config.playlistRange;
 		const outputPath = path.join(
 			this.state.downloadDir,
@@ -1249,9 +1249,8 @@ const playlistDownloader = {
 				? ["--no-check-certificate", "--proxy", this.config.proxy]
 				: []),
 
-			...filterPlaylistArgs(
-				parseCustomArgs(this.config.customArgs),
-			),
+			...thumbnailArgs(format),
+			...customArgs,
 
 			"--compat-options",
 			"no-youtube-unavailable-videos",
@@ -1300,13 +1299,6 @@ const playlistDownloader = {
 			}
 		}
 
-		const isYouTube =
-			this.state.url.includes("youtube.com/") ||
-			this.state.url.includes("youtu.be/");
-		const canEmbedThumb =
-			os.platform() !== "darwin" &&
-			localStorage.getItem("embedThumbnail") !== "false";
-
 		return [
 			...formatArgs,
 			"--embed-metadata",
@@ -1317,9 +1309,6 @@ const playlistDownloader = {
 			this.ui.subtitlesCheckbox.checked ? "srt" : "",
 			this.ui.subtitlesCheckbox.checked ? "--sub-langs" : "",
 			this.ui.subtitlesCheckbox.checked ? "all" : "",
-			videoType === "mp4" && isYouTube && canEmbedThumb
-				? "--embed-thumbnail"
-				: "",
 		].filter(Boolean);
 	},
 
@@ -1329,16 +1318,11 @@ const playlistDownloader = {
 		const isYouTube =
 			this.state.url.includes("youtube.com/") ||
 			this.state.url.includes("youtu.be/");
-		const canEmbedThumb =
-			os.platform() !== "darwin" &&
-			localStorage.getItem("embedThumbnail") !== "false";
-
 		if (isYouTube && format === "m4a" && quality === "auto") {
 			return [
 				"-f",
 				`ba[ext=${format}]/ba`,
 				"--embed-metadata",
-				canEmbedThumb ? "--embed-thumbnail" : "",
 			];
 		}
 
@@ -1349,10 +1333,6 @@ const playlistDownloader = {
 			"--audio-quality",
 			quality,
 			"--embed-metadata",
-			(format === "mp3" || (format === "m4a" && isYouTube)) &&
-				canEmbedThumb
-				? "--embed-thumbnail"
-				: "",
 		];
 	},
 
@@ -1379,10 +1359,16 @@ const playlistDownloader = {
 		];
 	},
 
-	handleDownloadEvents(process, type) {
-		let count = 0;
+	runBatch(args, type, signal, recovery = null, customArgCount = 0) {
+		const rowsByIndex = recovery?.rowsByIndex ?? new Map();
+		const { proc: process, finish, attempt } = startMediaDownload(this.state.ytDlpWrap, args, signal, recovery?.attempt);
+		this.state.currentDownloadProcess = process;
+		let count = recovery?.count ?? 0;
+		this.state.currentLocalCount = recovery ? rowsByIndex.values().next().value : 0;
 
+		const ownsBatch = () => !signal.aborted && this.state.currentDownloadProcess === process;
 		process.on("ytDlpEvent", (_eventType, eventData) => {
+			if (!ownsBatch()) return;
 			const playlistTxt = "Downloading playlist: ";
 			if (eventData.includes(playlistTxt)) {
 				this.state.playlistName = eventData
@@ -1415,6 +1401,14 @@ const playlistDownloader = {
 			}
 
 			if (eventData.includes("[Item info]")) {
+				const eventItems = eventData.split(":::");
+				if (recovery) {
+					// Playlist indices can be sparse or start after the first item.
+					const row = rowsByIndex.get(eventItems[1]);
+					if (row === undefined) return;
+					this.state.currentLocalCount = row;
+					return;
+				}
 				const videoInfo = {
 					index: "",
 					title: "",
@@ -1422,8 +1416,6 @@ const playlistDownloader = {
 				};
 
 				try {
-					const eventItems = eventData.split(":::");
-
 					videoInfo.index = eventItems[1];
 					videoInfo.title = eventItems[2];
 
@@ -1456,6 +1448,7 @@ const playlistDownloader = {
 				} catch (error) { }
 
 				count++;
+				rowsByIndex.set(videoInfo.index, count);
 				this.state.originalCount++;
 				this.state.currentLocalCount = count;
 				this.state.completedPlaylistCount = Math.max(0, count - 1);
@@ -1465,8 +1458,9 @@ const playlistDownloader = {
 		});
 
 		process.on("progress", (progress) => {
-			const progressElement = getId(`p${count}`);
-			const barElement = getId(`bar${count}`);
+			if (!ownsBatch()) return;
+			const progressElement = getId(`p${this.state.currentLocalCount}`);
+			const barElement = getId(`bar${this.state.currentLocalCount}`);
 
 			if (barElement && progress.percent) {
 				barElement.style.width = `${progress.percent}%`;
@@ -1496,12 +1490,97 @@ const playlistDownloader = {
 		process.ytDlpProcess?.stderr?.on("data", data => {
 			stderr = (stderr + data).slice(-16000);
 		});
-		process.on("error", (error) => this.showError(error));
-		process.on("close", (code) => {
-			if (!this.state.isDownloading || this.state.currentDownloadProcess !== process) return;
-			if (code === 0) this.finishDownload(count);
-			else this.showError(stderr || `yt-dlp exited with code ${code}`);
-		});
+		const creditRecoveredRows = () => {
+			const unfinished = new Map();
+			for (const [index, row] of rowsByIndex) {
+				if (attempt.recovered([index])) {
+					this.completeBatchRow(row);
+					this.state.completedPlaylistCount++;
+				} else {
+					unfinished.set(index, row);
+				}
+			}
+			return unfinished;
+		};
+		const onAbort = () => {
+			if (this.state.currentDownloadProcess !== process) return;
+			const unfinished = creditRecoveredRows();
+			this.setBatchRetryStatus(unfinished, "cancel");
+			for (const group of recovery.groups) this.setBatchRetryStatus(group.rowsByIndex, "cancel");
+			if (![...unfinished.values()].includes(this.state.currentLocalCount)) {
+				this.state.currentLocalCount = unfinished.values().next().value ?? 0;
+			}
+			this.updateBatchOverallProgress(this.state.completedPlaylistCount, this.state.totalPlaylistCount);
+		};
+		if (recovery) signal.addEventListener("abort", onAbort, { once: true });
+		const done = async error => {
+			if (!signal.aborted) signal.removeEventListener("abort", onAbort);
+			const active = this.state.isDownloading && this.state.currentDownloadProcess === process;
+			const retry = finish(Boolean(error) && active, { batch: true, customArgCount });
+			if (!active || signal.aborted) return;
+			if (retry) {
+				const groups = [];
+				const failures = [];
+				const failedRows = new Set();
+				for (const command of [retry, ...attempt.remainingRetries()]) {
+					const retryRows = new Map();
+					const indices = command[command.indexOf("-I") + 1].split(",");
+					for (const index of indices) {
+						const row = rowsByIndex.get(index);
+						if (!row) continue;
+						retryRows.set(index, row);
+						failedRows.add(row);
+					}
+					// Later items may have already marked these rows as saved.
+					this.setBatchRetryStatus(retryRows, "statusError");
+					if (retryRows.size === indices.length) groups.push({ command, rowsByIndex: retryRows });
+					else failures.push(error);
+				}
+				this.state.completedPlaylistCount = count - failedRows.size;
+				if (!failedRows.has(count)) this.completeBatchRow(count);
+				// Configured break filters would be ORed with our identity checks.
+				if (groups.length) {
+					this.state.currentLocalCount = groups[0].rowsByIndex.values().next().value;
+					const cancelPending = () => {
+						if (this.state.currentDownloadProcess !== process) return;
+						for (const group of groups) this.setBatchRetryStatus(group.rowsByIndex, "cancel");
+					};
+					signal.addEventListener("abort", cancelPending, { once: true });
+					const safe = await this.state.ytDlpWrap.canUseBreakMatchFilters(args, bridgeAbortSignal(signal));
+					signal.removeEventListener("abort", cancelPending);
+					if (!ownsBatch()) return;
+					if (!safe) return this.showError(error);
+				}
+				recovery = { groups, count, attempt, error, failures };
+			} else if (recovery) {
+				const unfinished = creditRecoveredRows();
+				if (error || unfinished.size) recovery.failures.push(error || recovery.error);
+				this.setBatchRetryStatus(unfinished, "statusError");
+			} else {
+				return error ? this.showError(error) : this.finishDownload(count);
+			}
+
+			this.updateBatchOverallProgress(this.state.completedPlaylistCount, this.state.totalPlaylistCount);
+			while (recovery.groups.length && !signal.aborted) {
+				const group = recovery.groups.shift();
+				this.setBatchRetryStatus(group.rowsByIndex, "processing");
+				try {
+					this.runBatch(group.command, type, signal, { ...recovery, rowsByIndex: group.rowsByIndex });
+					return;
+				} catch (err) {
+					recovery.failures.push(err);
+					this.setBatchRetryStatus(group.rowsByIndex, "statusError");
+				}
+			}
+			if (signal.aborted) return;
+			if (recovery.failures.length) {
+				this.showError(recovery.failures.map(err => err.message || String(err)).join("\n"));
+			} else {
+				this.finishDownload(count);
+			}
+		};
+		process.once("error", done);
+		process.once("close", code => done(code === 0 ? null : stderr || "yt-dlp exited with code " + code));
 	},
 
 	stopDownload() {
@@ -1572,6 +1651,27 @@ const playlistDownloader = {
 		this.loadPlaylistUrl(await clipboard.readText());
 	},
 
+	setBatchRetryStatus(rows, status) {
+		for (const row of rows.values()) {
+			const bar = getId(`bar${row}`);
+			bar?.classList.remove("completed");
+			bar?.classList.toggle("cancelled", status === "cancel");
+			const progress = getId(`p${row}`);
+			if (progress) progress.textContent = window.i18n.__(status);
+		}
+	},
+
+	completeBatchRow(row) {
+		if (!row) return;
+		const progress = getId(`p${row}`);
+		const bar = getId(`bar${row}`);
+		if (progress) progress.textContent = window.i18n ? window.i18n.__("fileSaved") : "Completed";
+		if (bar) {
+			bar.style.width = "100%";
+			bar.classList.add("completed");
+		}
+	},
+
 	updatePlaylistUI(videoInfo, count, type) {
 		let itemTypeLabel = "";
 		switch (type) {
@@ -1590,16 +1690,7 @@ const playlistDownloader = {
 
 		const itemTitle = `${itemTypeLabel} ${this.state.originalCount}`;
 
-		if (count > 1) {
-			const prevProgress = getId(`p${count - 1}`);
-			const prevBar = getId(`bar${count - 1}`);
-			if (prevProgress)
-				prevProgress.textContent = window.i18n ? window.i18n.__("fileSaved") : "Completed";
-			if (prevBar) {
-				prevBar.style.width = "100%";
-				prevBar.classList.add("completed");
-			}
-		}
+		this.completeBatchRow(count - 1);
 
 		const thumbnailUrl =
 			typeof videoInfo.thumbnail === "string"

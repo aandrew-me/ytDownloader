@@ -211,21 +211,27 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 					args.includes("--load-info-json") &&
 					window.__mockFailOnLoadInfoJson
 				) {
+					const emitError = window.__mockFailOnLoadInfoJson === "error";
 					window.__mockFailOnLoadInfoJson = false;
-					(callbacks["close"] || []).forEach((cb) => cb(1));
+					if (emitError) (callbacks.error || []).forEach(cb => cb(new Error("Info JSON failed")));
+					else (callbacks.close || []).forEach(cb => cb(1));
 				} else {
+					for (const index of window.__mockPlaylistIndices?.(args) || []) {
+						const info = "[Item info]:::" + index + ":::Video:::NA:::10";
+						(callbacks.ytDlpEvent || []).forEach(cb => cb("Exec", info));
+					}
 					stdoutCbs.forEach((cb) =>
 						cb("[download] Destination: mock_download_file.mp4\n"),
 					);
 					(callbacks["progress"] || []).forEach((cb) =>
 						cb({ percent: 50, currentSpeed: "2.5MiB/s" }),
 					);
-					(callbacks["ytDlpEvent"] || []).forEach((cb) => cb());
+					(callbacks["ytDlpEvent"] || []).forEach((cb) => cb("download", "Destination: mock_download_file.mp4"));
+					if (window.__mockDownloadStderr) stderrCbs.forEach(cb => cb(window.__mockDownloadStderr));
 					if (!window.__mockStayInProgress) {
 						(callbacks["progress"] || []).forEach((cb) =>
 							cb({ percent: 100 }),
 						);
-						if (window.__mockDownloadStderr) stderrCbs.forEach(cb => cb(window.__mockDownloadStderr));
 						const exitCode =
 							typeof window.__mockExitCode === "function"
 								? window.__mockExitCode(args)
@@ -241,6 +247,7 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 		};
 
 		window.__mockYtDlp = {
+			canUseBreakMatchFilters: async () => true,
 			exec: (args, options, abortSignal) =>
 				createMockProcess(args, options, abortSignal),
 			execPromise: async () => JSON.stringify(window.__mockMetadata),

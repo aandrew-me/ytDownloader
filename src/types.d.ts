@@ -35,6 +35,7 @@ type YTDlpCancellation = {
 };
 
 type YTDlpWrapInstance = Omit<YTDlpLibraryInstance, "exec" | "execPromise"> & {
+    canUseBreakMatchFilters(args: string[], cancellation?: YTDlpCancellation): Promise<boolean>;
     exec(
         args?: string[],
         options?: Parameters<YTDlpLibraryInstance["exec"]>[1],
@@ -139,6 +140,16 @@ interface ElectronAPI {
         writeText(text: string): Promise<boolean>;
     };
     YTDlpWrap: YTDlpWrapBridge;
+    thumbnailArgs(format: string, enabled: boolean): string[];
+    createThumbnailAttempt(args: string[]): {
+        read(stream: "stdout" | "stderr", chunk: string): void;
+        finish(failed: boolean, options?: { batch?: boolean; verifyRetry?: boolean; customArgCount?: number }): string[] | null;
+        recovered(indices?: string[]): boolean;
+        remainingRetries(): string[][];
+        retryOptions(): string[] | undefined;
+        replay(): NonNullable<ReturnType<ElectronAPI["createThumbnailAttempt"]>>;
+        confirmedPath(): string;
+    } | null;
     homedir: string;
     platform: string;
     tmpdir: string;

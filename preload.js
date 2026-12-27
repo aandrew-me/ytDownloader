@@ -89,6 +89,23 @@ function createYTDlpWrapInstance(binaryPath) {
 		return instance;
 	};
 	return {
+		// Let yt-dlp resolve portable, user and nested configs without downloading.
+		// Verbose output can include credentials. Never forward it to the renderer.
+		canUseBreakMatchFilters: async (args, cancellationSignal) => {
+			const { localOpts, realSignal, unsubscribe } = prepareYTDlpOptions({ shell: false }, cancellationSignal);
+			try {
+				const probe = getInstance().execPromise(["--verbose", "--help", ...args], localOpts, realSignal);
+				let diagnostics = "";
+				probe.ytDlpProcess?.stderr?.on("data", chunk => { diagnostics += chunk; });
+				await probe;
+				// The retry builder checks CLI options. Only detect external configs here.
+				return /^\[debug\] Command-line config: [^\r\n]+$/.test(diagnostics.trim());
+			} catch {
+				return false;
+			} finally {
+				unsubscribe?.();
+			}
+		},
 		exec: (args = [], options = {}, cancellationSignal) => {
 			const { localOpts, realSignal, unsubscribe } = prepareYTDlpOptions(options, cancellationSignal);
 			let proc;
@@ -437,6 +454,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		randomBytes: (size) => crypto.randomBytes(size),
 	},
 	YTDlpWrap: YTDlpWrapBridge,
+	...require("./src/thumbnail.cjs"),
 	getEnv: (key) => process.env[key],
 	env: envObj,
 	setEnv: (key, value) => {
