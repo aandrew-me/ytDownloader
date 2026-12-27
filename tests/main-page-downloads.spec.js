@@ -99,6 +99,127 @@ test.describe("Main Page Download Tests", () => {
 		expect(downloadCmd.join(" ")).toContain("dQw4w9WgXcQ");
 	});
 
+	test("an explicit custom thumbnail override follows the generated default", async () => {
+		await page.evaluate(() => window.electronAPI.clipboard.writeText("https://vimeo.com/123456"));
+		await page.click("#pasteUrl");
+		await waitForInfoPanel(page);
+		await clearExecutedCommands(page);
+		await page.evaluate(() => localStorage.setItem("customYtDlpArgs", "--no-embed-thumbnail"));
+		await triggerClick(page, "videoDownload");
+		const [command] = await getExecutedCommands(page);
+		expect(command).toContain("--no-embed-thumbnail");
+		expect(command.indexOf("--no-embed-thumbnail")).toBeGreaterThan(command.lastIndexOf("--embed-thumbnail"));
+	});
+
+	test("a thumbnail failure retries the same media once without artwork", async () => {
+		await page.evaluate(() => {
+			window.electronAPI.clipboard.writeText("https://vimeo.com/123456");
+		});
+		await page.click("#pasteUrl");
+		await waitForInfoPanel(page);
+		await clearExecutedCommands(page);
+		await page.evaluate(file => {
+			localStorage.setItem("customYtDlpArgs", "--replace-in-metadata album '^.*$' '--no-embed-thumbnail'");
+			window.__mockDownloadStderr = "YT_ART EmbedThumbnail started NA " +
+				JSON.stringify([file, "vid", "Youtube"]) + "\nERROR: Postprocessing: Conversion failed!\n";
+			window.__mockExitCode = args => {
+				window.__mockDownloadStderr = "YT_ART MoveFiles finished NA " + JSON.stringify([file, "vid", "Youtube"]) + "\n";
+				return args.includes("--embed-thumbnail") ? 1 : 0;
+			};
+		}, __filename);
+		await triggerClick(page, "videoDownload");
+		await expect.poll(async () => (await getExecutedCommands(page)).filter(cmd => cmd.includes("-f")).length).toBe(2);
+		const [first, retry] = (await getExecutedCommands(page)).filter(cmd => cmd.includes("-f"));
+		expect(first).toContain("--embed-thumbnail");
+		expect(retry).not.toContain("--embed-thumbnail");
+		expect(retry.slice(retry.indexOf("album"), retry.indexOf("album") + 3)).toEqual(["album", "^.*$", "--no-embed-thumbnail"]);
+		expect(retry.filter(arg => arg === "--no-embed-thumbnail")).toHaveLength(2);
+		expect(retry).toEqual(expect.arrayContaining(["--no-embed-thumbnail", "--no-overwrites"]));
+		expect(retry.at(-1)).toBe(first.at(-1));
+		expect(retry[retry.indexOf("-f") + 1]).toBe(first[first.indexOf("-f") + 1]);
+	});
+
+	test("a blocked artwork retry cannot fall through to an unfiltered live URL", async () => {
+		await page.evaluate(() => window.electronAPI.clipboard.writeText("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+		await page.click("#pasteUrl");
+		await waitForInfoPanel(page);
+		await clearExecutedCommands(page);
+		const info = test.info().outputPath("cached.info.json");
+		await writeFile(info, JSON.stringify({ id: "vid", extractor_key: "Youtube" }));
+		await page.evaluate(({ file, info }) => {
+			window.app.state.videoInfo.infoJsonPath = info;
+			window.app.state.videoInfo.infoJsonFetchedAt = Date.now();
+			window.__mockYtDlp.canUseBreakMatchFilters = async () => false;
+			window.__mockDownloadStderr = "YT_ART EmbedThumbnail started NA " +
+				JSON.stringify([file, "vid", "Youtube"]) + "\nERROR: Postprocessing: Conversion failed!\n";
+			window.__mockExitCode = 1;
+		}, { file: __filename, info });
+		await triggerClick(page, "videoDownload");
+		await expect(page.locator("#list .status-error")).toBeVisible();
+		const commands = await getExecutedCommands(page);
+		expect(commands).toHaveLength(1);
+		expect(commands[0]).toContain("--load-info-json");
+	});
+
+	for (const outcome of ["skipped", "wrong media"]) {
+		test("standard artwork recovery rejects " + outcome + " on exit zero", async () => {
+			await page.evaluate(() => window.electronAPI.clipboard.writeText("https://vimeo.com/123456"));
+			await page.click("#pasteUrl");
+			await waitForInfoPanel(page);
+			await clearExecutedCommands(page);
+			await page.evaluate(({ file, outcome }) => {
+				window.__mockDownloadStderr = "YT_ART EmbedThumbnail started NA " +
+					JSON.stringify([file, "vid", "Vimeo"]) + "\nERROR: Postprocessing: Conversion failed!\n";
+				window.__mockExitCode = () => {
+					window.__mockDownloadStderr = outcome === "skipped" ? "" :
+						"YT_ART MoveFiles finished NA " + JSON.stringify([file, "other", "Vimeo"]) + "\n";
+					window.__mockExitCode = 0;
+					return 1;
+				};
+			}, { file: __filename, outcome });
+			await triggerClick(page, "videoDownload");
+			await expect(page.locator("#list .status-error")).toBeVisible();
+			expect(await getExecutedCommands(page)).toHaveLength(2);
+		});
+	}
+
+	test("resuming an artwork retry keeps the container and ignores custom embedding", async () => {
+		await page.evaluate(() => window.electronAPI.clipboard.writeText("https://vimeo.com/123456"));
+		await page.click("#pasteUrl");
+		await waitForInfoPanel(page);
+		await clearExecutedCommands(page);
+		const file = test.info().outputPath("paused.mkv");
+		await writeFile(file, "media");
+		await page.evaluate(file => {
+			localStorage.setItem("customYtDlpArgs", "--embed-thumbnail --write-thumbnail --force-overwrites --no-warnings");
+			window.__mockDownloadStderr = "YT_ART EmbedThumbnail started NA " +
+				JSON.stringify([file, "vid", "Vimeo"]) + "\nERROR: Postprocessing: Conversion failed!\n";
+			window.__mockExitCode = () => {
+				window.__mockStayInProgress = true;
+				window.__mockDownloadStderr = "YT_ART MoveFiles finished NA " + JSON.stringify([file, "vid", "Vimeo"]) + "\n";
+				window.__mockExitCode = 0;
+				return 1;
+			};
+		}, file);
+		await triggerClick(page, "videoDownload");
+		await expect.poll(async () => (await getExecutedCommands(page)).length).toBe(2);
+		const pause = page.locator("#list .item .itemPause").first();
+		await pause.click();
+		await expect(pause).toHaveAttribute("title", /Resume/i);
+		await page.evaluate(() => { window.__mockStayInProgress = false; });
+		await pause.click();
+		await expect(page.locator("#list .item .itemActions").first()).toBeVisible();
+		const commands = await getExecutedCommands(page);
+		expect(commands).toHaveLength(3);
+		expect(commands[0].filter(arg => arg === "--embed-thumbnail")).toHaveLength(2);
+		for (const command of commands.slice(1)) {
+			expect(command.indexOf("--no-embed-thumbnail")).toBeGreaterThan(command.lastIndexOf("--embed-thumbnail"));
+			expect(command.indexOf("--no-overwrites")).toBeGreaterThan(command.lastIndexOf("--force-overwrites"));
+			expect(command).toEqual(expect.arrayContaining(["--no-embed-thumbnail", "--no-overwrites", "--write-thumbnail", "--no-warnings"]));
+			expect(command[command.indexOf("--merge-output-format") + 1]).toBe("mkv");
+		}
+	});
+
 	test("download thumbnail preserves URL characters in its src attribute", async () => {
 		const thumbnailUrl = 'https://thumbnail.example.test/cover"art.png?width=320&height=180';
 		await page.route("https://thumbnail.example.test/**", (route) => route.fulfill({
@@ -312,6 +433,45 @@ test.describe("Main Page Download Tests", () => {
 		expect(downloadCmd).toContain("mkv");
 		expect(downloadCmd).toContain("--merge-output-format");
 	});
+
+	for (const event of ["close", "error"]) {
+		test(`artwork recovery still falls back to the live URL on info JSON ${event}`, async () => {
+			const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+			await page.evaluate(url => window.electronAPI.clipboard.writeText(url), url);
+			await page.click("#pasteUrl");
+			await waitForInfoPanel(page);
+			await clearExecutedCommands(page);
+			const file = test.info().outputPath("video.mkv");
+			await writeFile(file, "media");
+			await page.evaluate(({ file, event }) => {
+				localStorage.setItem("customYtDlpArgs", "--embed-thumbnail --write-thumbnail --yes-overwrites");
+				window.__mockDownloadStderr = "YT_ART EmbedThumbnail started NA " +
+					JSON.stringify([file, "vid", "Youtube"]) + "\nERROR: Postprocessing: Conversion failed!\n";
+				window.__mockExitCode = args => {
+					if (args.includes("--no-embed-thumbnail")) return 0;
+					window.__mockFailOnLoadInfoJson = event;
+					window.__mockDownloadStderr = "YT_ART MoveFiles finished NA " + JSON.stringify([file, "vid", "Youtube"]) + "\n";
+					return 1;
+				};
+			}, { file, event });
+			await triggerClick(page, "videoDownload");
+			await expect.poll(async () => (await getExecutedCommands(page)).length).toBe(3);
+			await expect(page.locator("#list .item .itemActions").first()).toBeVisible();
+			const [first, retry, live] = await getExecutedCommands(page);
+			expect(first).toContain("--embed-thumbnail");
+			expect(retry).toEqual(expect.arrayContaining(["--load-info-json", "--no-embed-thumbnail", "--no-overwrites"]));
+			expect(live).toEqual(expect.arrayContaining([url, "--no-embed-thumbnail"]));
+			for (const command of [retry, live]) {
+				expect(command[command.indexOf("--break-match-filters") + 1]).toBe("id=vid & extractor_key=Youtube");
+				expect(command[command.indexOf("--merge-output-format") + 1]).toBe("mkv");
+				expect(command).toContain("--write-thumbnail");
+				expect(command).toContain("--no-overwrites");
+				expect(command.indexOf("--no-overwrites")).toBeGreaterThan(command.lastIndexOf("--yes-overwrites"));
+			}
+			expect(live).not.toContain("--load-info-json");
+			expect(live.indexOf("--no-embed-thumbnail")).toBeGreaterThan(live.lastIndexOf("--embed-thumbnail"));
+		});
+	}
 
 	test("download automatically retries with live URL if --load-info-json fails", async () => {
 		const testUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";

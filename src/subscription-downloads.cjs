@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { subscriptionFormatArgs } = require("./subscription-formats.cjs");
+const { thumbnailArgs, createThumbnailAttempt } = require("./thumbnail.cjs");
+const { subscriptionFormatArgs, normalizeDownloadOptions } = require("./subscription-formats.cjs");
 const {
 	ENTRY_ID,
 	YOUTUBE_VIDEO_ID,
@@ -188,13 +189,32 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory }) {
 		const executionSignal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
 		console.log("[Subscriptions] Command:", formatCommandForLog(ytDlpPath, args));
 
-		return runner.execPromise(args, {
+		const execute = command => runner.execPromise(command, {
 			cwd: userData,
 			shell: false,
 			windowsHide: true,
 			maxBuffer: 64 * 1024 * 1024,
 			env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
 		}, executionSignal);
+
+		const attempt = createThumbnailAttempt(args);
+		if (!attempt) return execute(args);
+		try {
+			return await execute(args);
+		} catch (error) {
+			// --print routes progress to stderr, included in the wrapper error.
+			attempt.read("stderr", error.message.split("\nStderr:\n").at(-1));
+			const retry = attempt.finish(!executionSignal.aborted);
+			if (!retry) throw error;
+			// Confirm the saved item before associating it with the subscription entry.
+			const print = retry.indexOf("after_move:%(filepath)j");
+			if (print < 0) throw error;
+			retry[print] = "after_move:YT_ART MoveFiles finished %(playlist_index)s [%(filepath)j,%(id)j,%(extractor_key)j]";
+			attempt.read("stdout", await execute(retry));
+			const saved = attempt.confirmedPath();
+			if (!saved) throw error;
+			return JSON.stringify(saved);
+		}
 	}
 
 	return {
@@ -244,6 +264,7 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory }) {
 					"--no-overwrites",
 					"--windows-filenames",
 					...subscriptionFormatArgs(subscription.downloadOptions),
+					...thumbnailArgs(normalizeDownloadOptions(subscription.downloadOptions).format, settings?.embedThumbnail !== false),
 					"-P", subscription.directory,
 					"-o", `%(title).160s [${entry.id}].%(ext)s`,
 					"--print", "after_move:%(filepath)j",

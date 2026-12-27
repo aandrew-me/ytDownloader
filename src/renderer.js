@@ -1,3 +1,4 @@
+import { thumbnailArgs, startMediaDownload } from "./thumbnail.js";
 import {
 	getId as $,
 	escapeHtml,
@@ -224,7 +225,6 @@ class YtDownloaderApp {
 				audioQuality: "",
 				videoCodec: "avc1",
 				showMoreFormats: false,
-				embedThumbnail: true,
 				proxyMode: "system",
 				proxy: "",
 				cookieSource: "none",
@@ -330,6 +330,7 @@ class YtDownloaderApp {
 		const cookieSource = localStorage.getItem(keys.COOKIE_SOURCE) || (savedBrowser ? "browser" : "none");
 		const proxy = localStorage.getItem(keys.PROXY) || "";
 		const config = {
+			embedThumbnail: localStorage.getItem(keys.EMBED_THUMBNAIL) !== "false",
 			ytDlpPath: this.state.ytDlpPath,
 			ffmpegPath: this.state.ffmpegPath,
 			jsRuntimePath: this.state.jsRuntimePath,
@@ -1202,10 +1203,6 @@ class YtDownloaderApp {
 			localStorage.getItem(
 				CONSTANTS.LOCAL_STORAGE_KEYS.SHOW_MORE_FORMATS,
 			) === "true";
-		prefs.embedThumbnail =
-			localStorage.getItem(
-				CONSTANTS.LOCAL_STORAGE_KEYS.EMBED_THUMBNAIL,
-			) !== "false";
 		prefs.proxyMode =
 			localStorage.getItem(CONSTANTS.LOCAL_STORAGE_KEYS.PROXY_MODE) ||
 			(localStorage.getItem(CONSTANTS.LOCAL_STORAGE_KEYS.PROXY)
@@ -2077,13 +2074,13 @@ class YtDownloaderApp {
 	 * @param {object} job The download job configuration and snapshot.
 	 * @param {AbortController} controller Abort controller for cancelling the download process.
 	 */
-	_runDownloadProcess(randomId, job, controller) {
+	_runDownloadProcess(randomId, job, controller, retryArgs = null) {
 		this._ensureJobCommand(job);
-		let downloadArgs = job.downloadArgs;
+		let downloadArgs = retryArgs || job.downloadArgs;
 		let tempFilePath = job.tempFilePath;
 
-		if (job._forceLiveUrl || !downloadArgs) {
-			const prep = this._prepareDownloadArgs(job);
+		if (!retryArgs && (job._forceLiveUrl || job.artworkFallback || !downloadArgs)) {
+			const prep = this._prepareDownloadArgs(job, job.artworkFallback);
 			downloadArgs = prep.downloadArgs;
 			tempFilePath = prep.tempFilePath;
 			job.downloadArgs = downloadArgs;
@@ -2097,11 +2094,22 @@ class YtDownloaderApp {
 			didRetain = true;
 		}
 
-		const downloadProcess = this.state.ytDlp.exec(
-			downloadArgs,
-			{shell: false},
-			bridgeAbortSignal(controller.signal),
+		const replay = job.artworkAttempt?.replay();
+		const { proc: downloadProcess, finishSingle, attempt } = startMediaDownload(
+			this.state.ytDlp, downloadArgs, controller.signal, replay,
 		);
+		// An unverified artwork failure must not fall through to an unfiltered URL.
+		const canRetryLive = () => replay || !attempt || attempt.recovered();
+		const recoverArtwork = async () => {
+			const retry = await finishSingle(!controller.isPaused, job.customArgCount);
+			if (!retry) return false;
+			job.artworkAttempt = attempt;
+			job.artworkFallback = attempt.retryOptions();
+			job.artworkDiagnostics = diagnostics;
+			this._runDownloadProcess(randomId, job, controller, retry);
+			if (didRetain) this._releaseInfoJson(job.infoJsonPath);
+			return true;
+		};
 		controller.downloadProcess = downloadProcess;
 
 		const onBeforeUnload = () => {
@@ -2243,8 +2251,9 @@ class YtDownloaderApp {
 				const el = $(`${randomId}_status`) || $(`${randomId}_prog`);
 				if (el) el.textContent = i18n.__("downloading");
 			})
-			.once("close", (code) => {
+			.once("close", async (code) => {
 				window.removeEventListener("beforeunload", onBeforeUnload);
+				if (code !== 0 && await recoverArtwork()) return;
 				if (existsSync(tempFilePath)) {
 					try {
 						const fileContent = readFileSync(
@@ -2278,6 +2287,7 @@ class YtDownloaderApp {
 					code !== 0 &&
 					didRetain &&
 					!job._forceLiveUrl &&
+					canRetryLive() &&
 					!controller.signal.aborted
 				) {
 					console.warn(
@@ -2292,6 +2302,13 @@ class YtDownloaderApp {
 					return;
 				}
 
+				if (code === 0 && replay) {
+					actualFilePath = replay.confirmedPath();
+					if (!actualFilePath) {
+						code = 1;
+						diagnostics = job.artworkDiagnostics || diagnostics;
+					}
+				}
 				if (didRetain) {
 					this._releaseInfoJson(job.infoJsonPath);
 					didRetain = false;
@@ -2305,8 +2322,9 @@ class YtDownloaderApp {
 					diagnostics,
 				);
 			})
-			.once("error", (error) => {
+			.once("error", async (error) => {
 				window.removeEventListener("beforeunload", onBeforeUnload);
+				if (await recoverArtwork()) return;
 				if (existsSync(tempFilePath)) {
 					try {
 						unlinkSync(tempFilePath);
@@ -2332,6 +2350,7 @@ class YtDownloaderApp {
 				if (
 					didRetain &&
 					!job._forceLiveUrl &&
+					canRetryLive() &&
 					!controller.signal.aborted
 				) {
 					console.warn(
@@ -2585,9 +2604,10 @@ class YtDownloaderApp {
 	/**
 	 * Prepares the command-line arguments for yt-dlp based on the download job.
 	 * @param {object} job The download job object.
+	 * @param {string[]} [artworkFallback] Preserve artwork recovery on live URL fallback.
 	 * @returns {{downloadArgs: string[], tempFilePath: string}}
 	 */
-	_prepareDownloadArgs(job) {
+	_prepareDownloadArgs(job, artworkFallback = null) {
 		const type = job.type || "video";
 		const url = job.url || "";
 		const options = job.options || {};
@@ -2600,14 +2620,7 @@ class YtDownloaderApp {
 			audioOutputTemplate = "%(title)s.%(ext)s",
 			concurrentFragments = 1,
 			videoCodec = "avc1",
-			embedThumbnail = true,
 		} = this.state.preferences || {};
-
-		const shouldEmbedThumbnail =
-			embedThumbnail &&
-			localStorage.getItem(
-				CONSTANTS.LOCAL_STORAGE_KEYS.EMBED_THUMBNAIL,
-			) !== "false";
 
 		let format_id, ext, audioForVideoFormat_id, audioFormat;
 
@@ -2638,7 +2651,7 @@ class YtDownloaderApp {
 		let downloadArgs = [];
 
 		if (job.isBatch || job.isAuto) {
-			const isCompat = Boolean(uiSnapshot?.compatibleMode);
+			const isCompat = type === "video" && Boolean(uiSnapshot?.compatibleMode);
 			const presetQuality =
 				job.presetQuality || uiSnapshot.videoFormat || "1080";
 			const presetFormat =
@@ -2647,10 +2660,7 @@ class YtDownloaderApp {
 					: job.presetFormat ||
 					  uiSnapshot.audioFormat ||
 					  (type === "video" ? "mp4" : "mp3");
-			const isYouTube =
-				url &&
-				(url.includes("youtube.com/") || url.includes("youtu.be/"));
-			const canEmbedThumb = shouldEmbedThumbnail && platform() !== "darwin";
+			ext = presetFormat;
 
 			if (type === "video") {
 				template = videoOutputTemplate;
@@ -2686,10 +2696,6 @@ class YtDownloaderApp {
 				}
 
 				baseArgs.unshift("--embed-metadata");
-				if (presetFormat === "mp4" && isYouTube && canEmbedThumb) {
-					baseArgs.unshift("--embed-thumbnail");
-				}
-
 				const batchOutputArgs = [
 					"-P",
 					this.state.downloadDir,
@@ -2707,14 +2713,6 @@ class YtDownloaderApp {
 					template,
 				];
 				baseArgs.unshift("--embed-metadata");
-				if (
-					(presetFormat === "mp3" ||
-						(presetFormat === "m4a" && isYouTube)) &&
-					canEmbedThumb
-				) {
-					baseArgs.unshift("--embed-thumbnail");
-				}
-
 				downloadArgs = [
 					"-x",
 					"--audio-format",
@@ -2733,7 +2731,10 @@ class YtDownloaderApp {
 					uiSnapshot.audioForVideoFormat.split("|");
 				format_id = videoFid;
 				audioForVideoFormat_id = audioFid;
-				const finalAudioExt = audioExt === "webm" ? "opus" : audioExt;
+				const hasIntegratedAudio = videoAudioFlag === "hasAudio";
+				const finalAudioExt = hasIntegratedAudio || audioFid === "none"
+					? ""
+					: audioExt === "webm" ? "opus" : audioExt;
 				ext = videoExt;
 				if (videoExt === "mp4" && finalAudioExt === "opus") {
 					if (videoCodec?.includes("avc")) ext = "mkv";
@@ -2744,14 +2745,12 @@ class YtDownloaderApp {
 				) {
 					ext = "mkv";
 				}
-				const hasIntegratedAudio = videoAudioFlag === "hasAudio";
 				audioFormat =
 					hasIntegratedAudio || audioForVideoFormat_id === "none"
 						? ""
 						: `+${audioForVideoFormat_id}`;
 			} else if (type === "audio") {
 				[format_id, ext] = uiSnapshot.audioFormat.split("|");
-				ext = ext === "webm" ? "opus" : ext;
 
 				template = audioOutputTemplate;
 			} else {
@@ -2795,18 +2794,6 @@ class YtDownloaderApp {
 				"-o",
 				template,
 			];
-
-			if (shouldEmbedThumbnail) {
-				if (type === "audio") {
-					if (ext === "m4a" || ext === "mp3" || ext === "mp4") {
-						baseArgs.unshift("--embed-thumbnail");
-					}
-				} else if (type === "extract") {
-					if (ext === "mp3" || ext === "m4a") {
-						baseArgs.unshift("--embed-thumbnail");
-					}
-				}
-			}
 
 			if (type === "extract") {
 				downloadArgs = [
@@ -2883,10 +2870,13 @@ class YtDownloaderApp {
 			job.customArgs !== undefined
 				? job.customArgs
 				: this._getCustomArgs();
-		if (customArgsString) {
-			const customArgs = parseCustomArgs(customArgsString);
-			downloadArgs.push(...customArgs);
-		}
+		const customArgs = customArgsString ? parseCustomArgs(customArgsString) : [];
+		// Let yt-dlp parse custom overrides after the default. Only recovery
+		// takes precedence over custom options, without inspecting their values.
+		job.customArgCount = customArgs.length;
+		if (type !== "subtitles" && !artworkFallback) downloadArgs.push(...thumbnailArgs(ext));
+		downloadArgs.push(...customArgs);
+		if (artworkFallback) downloadArgs.push(...artworkFallback);
 
 		const randomId = "item_" + Math.random().toString(36).substring(2, 12);
 
@@ -3569,7 +3559,7 @@ class YtDownloaderApp {
 
 				audioOptions.push({
 					text: `${formatNote} ${audioExt} ${displaySize}`,
-					value: `${format.format_id}|${audioExt}`,
+					value: `${format.format_id}|${format.ext}`,
 					selected: Boolean(isStandaloneSelected),
 					html: htmlContent,
 				});

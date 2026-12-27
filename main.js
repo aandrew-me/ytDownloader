@@ -451,6 +451,7 @@ function registerSubscriptionHandlers() {
 			throw new Error("yt-dlp is unavailable.");
 		}
 		subscriptionDownloads.configure({
+			embedThumbnail: options.embedThumbnail !== false,
 			ytDlpPath, ffmpegPath, jsRuntimePath, cookieSource, browser, proxyMode,
 			proxy: proxyMode === "custom" ? proxy : "",
 		});

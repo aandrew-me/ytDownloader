@@ -1,3 +1,4 @@
+const { writeFile } = require("node:fs/promises");
 const { test, expect } = require("@playwright/test");
 const {
 	launchApp,
@@ -51,6 +52,7 @@ test.describe("Playlist Page Download Tests", () => {
 		await page.selectOption("#select", "1080");
 		await page.selectOption("#videoTypeSelect", "mp4");
 
+		await page.evaluate(() => localStorage.setItem("customYtDlpArgs", "--no-embed-thumbnail"));
 		await clearExecutedCommands(page);
 
 		await triggerClick(page, "download");
@@ -60,11 +62,227 @@ test.describe("Playlist Page Download Tests", () => {
 
 		const downloadCmd = commands[commands.length - 1];
 		expect(downloadCmd).toContain("--yes-playlist");
+		expect(downloadCmd.indexOf("--no-embed-thumbnail")).toBeGreaterThan(downloadCmd.indexOf("--embed-thumbnail"));
 		expect(downloadCmd).toContain("-f");
 		expect(downloadCmd).toContain("-o");
 		expect(downloadCmd).toContain("--ffmpeg-location");
 		expect(downloadCmd.join(" ")).toContain("PL123456789");
 	});
+
+	for (const outcome of ["cancel", "early stop", "success", "reordered", "missing row", "filter conflict", "mixed containers"]) {
+		test("batch artwork retry targets the original item on " + outcome, async () => {
+			await page.evaluate(() => {
+				window.electronAPI.clipboard.writeText("https://www.youtube.com/playlist?list=PL123456789");
+			});
+			await triggerClick(page, "pasteLink");
+			await waitForPlaylistOptions(page);
+			await page.selectOption("#videoTypeSelect", "auto");
+			await clearExecutedCommands(page);
+			const files = { 3: test.info().outputPath("three.mkv"), 7: test.info().outputPath("seven.mp4") };
+			for (const file of Object.values(files)) await writeFile(file, "media");
+			await page.evaluate(({ files, outcome }) => {
+				const identity = index => JSON.stringify([files[index] || files[3], "vid" + index, "Youtube"]);
+				if (outcome === "filter conflict") window.__mockYtDlp.canUseBreakMatchFilters = async () => false;
+				window.__mockPlaylistIndices = args => {
+					if (args.includes("--embed-thumbnail")) {
+						const failed = outcome === "missing row" ? [3, 9] : outcome === "mixed containers" ? [3, 7] : [3];
+						window.__mockDownloadStderr = failed.map(index => "YT_ART EmbedThumbnail started " +
+							index + " " + identity(index) + "\nERROR: Postprocessing: Conversion failed!\n").join("");
+						return [3, 7];
+					}
+					// yt-dlp returns zero even if a reordered item fails the match filter.
+					if (outcome === "reordered") {
+						window.__mockDownloadStderr = "";
+						return [];
+					}
+					window.__mockStayInProgress = outcome === "cancel" || outcome === "early stop";
+					if (window.__mockStayInProgress) {
+						window.__mockDownloadStderr = "";
+						return outcome === "early stop" ? [] : [3, 9];
+					}
+					const index = Number(args[args.indexOf("-I") + 1]);
+					window.__mockDownloadStderr = "YT_ART MoveFiles finished " + index + " " + identity(index) + "\n";
+					// An unknown retry index must leave the active row intact.
+					return [index, 9];
+				};
+				window.__mockExitCode = args => args.includes("--embed-thumbnail") ? 1 : 0;
+			}, { files, outcome });
+			await triggerClick(page, "download");
+			if (outcome === "missing row" || outcome === "filter conflict") {
+				await page.waitForFunction(() => !window.playlistDownloader.state.isDownloading);
+				expect(await getExecutedCommands(page)).toHaveLength(1);
+				await expect(page.locator("#bar1")).not.toHaveClass(/completed/);
+				await expect(page.locator("#playlistError")).toBeVisible();
+				return;
+			}
+			const mixed = outcome === "mixed containers";
+			await expect.poll(async () => (await getExecutedCommands(page)).length).toBe(mixed ? 3 : 2);
+			const [, retry, second] = await getExecutedCommands(page);
+			expect(retry[retry.indexOf("--merge-output-format") + 1]).toBe("mkv");
+			if (mixed) {
+				expect(second[second.indexOf("-I") + 1]).toBe("7");
+				expect(second[second.indexOf("--merge-output-format") + 1]).toBe("mp4");
+				expect(second).toContain("playlist_index=7 & id=vid7 & extractor_key=Youtube");
+			}
+			expect(retry).toContain("--no-embed-thumbnail");
+			expect(retry[retry.indexOf("-I") + 1]).toBe("3");
+			expect(retry[retry.indexOf("--break-match-filters") + 1]).toBe("playlist_index=3 & id=vid3 & extractor_key=Youtube");
+			await expect(page.locator(".playlist-item-card")).toHaveCount(2);
+
+			if (outcome === "cancel" || outcome === "early stop") {
+				await expect(page.locator("#bar1")).toHaveAttribute("style", /width: 50%/);
+				await expect(page.locator("#bar1")).not.toHaveClass(/completed/);
+				const counts = await page.evaluate(() => {
+					const { state } = window.playlistDownloader;
+					window.playlistDownloader.stopDownload();
+					return [state.currentLocalCount, state.originalCount, state.totalPlaylistCount];
+				});
+				expect(counts).toEqual([1, 2, 10]);
+				await expect(page.locator("#bar1")).toHaveClass(/cancelled/);
+				await expect(page.locator("#bar2")).not.toHaveClass(/cancelled/);
+				return;
+			}
+
+			await page.waitForFunction(() => !window.playlistDownloader.state.isDownloading);
+			const completed = await page.evaluate(() => window.playlistDownloader.state.completedPlaylistCount);
+			if (outcome === "success" || mixed) {
+				if (mixed) await expect(page.locator("#bar2")).toHaveClass(/completed/);
+				await expect(page.locator("#bar1")).toHaveClass(/completed/);
+				expect(completed).toBe(2);
+			} else {
+				await expect(page.locator("#bar1")).not.toHaveClass(/completed/);
+				expect(completed).toBeLessThan(2);
+			}
+		});
+	}
+
+	for (const [exitCode, confirmed] of [[0, 1], [1, 1], [0, 2], [1, 2], ["cancel", 1], ["between items", 1]]) {
+		test(`batch recovery credits ${confirmed} confirmed rows on exit ${exitCode}`, async () => {
+			await page.evaluate(() => window.electronAPI.clipboard.writeText("https://www.youtube.com/playlist?list=PL123456789"));
+			await triggerClick(page, "pasteLink");
+			await waitForPlaylistOptions(page);
+			await clearExecutedCommands(page);
+			await page.evaluate(({ file, exitCode, confirmed }) => {
+				const identity = i => JSON.stringify([file, "vid" + i, "Youtube"]);
+				window.__mockPlaylistIndices = args => {
+					const first = args.includes("--embed-thumbnail");
+					window.__mockStayInProgress = !first && typeof exitCode === "string";
+					window.__mockExitCode = first ? 1 : exitCode;
+					window.__mockDownloadStderr = first
+						? [3, 7].map(i => "YT_ART EmbedThumbnail started " + i + " " + identity(i) +
+							"\nERROR: Postprocessing: Conversion failed!\n").join("")
+						: [3, 7].slice(0, confirmed).map(i => "YT_ART MoveFiles finished " + i + " " + identity(i) + "\n").join("");
+					return !first && exitCode === "between items" ? [3] : [3, 7];
+				};
+			}, { file: __filename, exitCode, confirmed });
+			await triggerClick(page, "download");
+			if (typeof exitCode === "string") {
+				await page.waitForFunction(() => window.__mockStayInProgress);
+				await page.evaluate(() => window.playlistDownloader.stopDownload());
+				await expect(page.locator("#bar2")).toHaveClass(/cancelled/);
+				await expect(page.locator("#bar1")).not.toHaveClass(/cancelled/);
+				await expect(page.locator("#p2")).toHaveText(await page.evaluate(() => window.i18n.__("cancel")));
+			} else if (exitCode || confirmed < 2) {
+				await expect(page.locator("#playlistError")).toBeVisible();
+			} else {
+				await page.waitForFunction(() => !window.playlistDownloader.state.isDownloading);
+				await expect(page.locator("#playlistError")).toBeHidden();
+			}
+			const [, retry] = await getExecutedCommands(page);
+			expect(retry[retry.indexOf("-I") + 1]).toBe("3,7");
+			await expect(page.locator("#bar1")).toHaveClass(/completed/);
+			if (confirmed === 2) await expect(page.locator("#bar2")).toHaveClass(/completed/);
+			else await expect(page.locator("#bar2")).not.toHaveClass(/completed/);
+			expect(await page.evaluate(() => window.playlistDownloader.state.completedPlaylistCount)).toBe(confirmed);
+		});
+	}
+
+	for (const failure of ["start", "exit", "verification", "cancel", "probe"]) {
+		test("mixed playlist retry handles first group " + failure, async () => {
+			await page.evaluate(() => window.electronAPI.clipboard.writeText("https://www.youtube.com/playlist?list=PL123456789"));
+			await triggerClick(page, "pasteLink");
+			await waitForPlaylistOptions(page);
+			await page.selectOption("#videoTypeSelect", "auto");
+			await clearExecutedCommands(page);
+			const files = { 3: test.info().outputPath("three.mkv"), 7: test.info().outputPath("seven.mp4") };
+			for (const file of Object.values(files)) await writeFile(file, "media");
+			await page.evaluate(({ files, failure }) => {
+				const identity = i => JSON.stringify([files[i], "vid" + i, "Youtube"]);
+				if (failure === "probe") {
+					window.__mockYtDlp.canUseBreakMatchFilters = () => new Promise(resolve => { window.finishProbe = resolve; });
+				}
+				const exec = window.__mockYtDlp.exec;
+				window.__mockYtDlp.exec = (args, ...rest) => {
+					if (failure === "start" && args[args.indexOf("-I") + 1] === "3") throw new Error("Cannot start recovery");
+					const proc = exec(args, ...rest);
+					if (failure === "cancel" && args.includes("--no-embed-thumbnail")) {
+						const on = proc.on;
+						window.oldEvents = {};
+						proc.on = (event, cb) => {
+							window.oldEvents[event] = cb;
+							return on(event, cb);
+						};
+					}
+					return proc;
+				};
+				window.__mockPlaylistIndices = args => {
+					if (args.includes("--embed-thumbnail")) {
+						window.__mockDownloadStderr = [3, 7].map(i => "YT_ART EmbedThumbnail started " +
+							i + " " + identity(i) + "\nERROR: Postprocessing: Conversion failed!\n").join("");
+						window.__mockExitCode = 1;
+						return [3, 7, 9];
+					}
+					const index = Number(args[args.indexOf("-I") + 1]);
+					window.__mockStayInProgress = failure === "cancel" && index === 3;
+					window.__mockExitCode = failure === "exit" && index === 3 ? 1 : 0;
+					window.__mockDownloadStderr = index === 3 ? "Recovery not confirmed" :
+						"YT_ART MoveFiles finished 7 " + identity(7) + "\n";
+					return [index];
+				};
+			}, { files, failure });
+			await triggerClick(page, "download");
+			if (failure === "probe") {
+				await page.waitForFunction(() => window.finishProbe !== undefined);
+				await page.evaluate(() => {
+					window.playlistDownloader.stopDownload();
+					window.finishProbe(true);
+				});
+				await expect(page.locator("#bar1")).toHaveClass(/cancelled/);
+				await expect(page.locator("#bar2")).toHaveClass(/cancelled/);
+				await expect(page.locator("#bar3")).toHaveClass(/completed/);
+				expect(await getExecutedCommands(page)).toHaveLength(1);
+				return;
+			}
+			if (failure === "cancel") {
+				await expect(page.locator("#bar1")).toHaveAttribute("style", /width: 50%/);
+				await expect(page.locator("#bar2")).not.toHaveClass(/completed/);
+				await page.evaluate(() => window.playlistDownloader.stopDownload());
+				await expect(page.locator("#bar2")).toHaveClass(/cancelled/);
+				await expect(page.locator("#p2")).toHaveText(await page.evaluate(() => window.i18n.__("cancel")));
+				await expect(page.locator("#bar3")).toHaveClass(/completed/);
+				const cursor = await page.evaluate(() => {
+					const { state } = window.playlistDownloader;
+					state.currentDownloadProcess = {};
+					state.currentLocalCount = 2;
+					window.oldEvents.ytDlpEvent("Exec", "[Item info]:::3:::Old:::NA:::10");
+					window.oldEvents.progress({ percent: 99 });
+					return state.currentLocalCount;
+				});
+				expect(cursor).toBe(2);
+				await expect(page.locator("#bar2")).not.toHaveAttribute("style", /width: 99%/);
+				expect(await getExecutedCommands(page)).toHaveLength(2);
+				return;
+			}
+
+			await expect(page.locator("#playlistError")).toBeVisible();
+			const last = (await getExecutedCommands(page)).at(-1);
+			expect(last[last.indexOf("-I") + 1]).toBe("7");
+			await expect(page.locator("#bar1")).not.toHaveClass(/completed/);
+			await expect(page.locator("#bar2")).toHaveClass(/completed/);
+			await expect(page.locator("#bar3")).toHaveClass(/completed/);
+			expect(await page.evaluate(() => window.playlistDownloader.state.completedPlaylistCount)).toBe(2);
+		});
+	}
 
 	test("playlist audio download produces correct yt-dlp command", async () => {
 		const playlistUrl = "https://www.youtube.com/playlist?list=PL123456789";
@@ -244,6 +462,31 @@ test.describe("Playlist Page Download Tests", () => {
 		await expect(details).toContainText(diagnostic);
 	});
 
+	test("selective artwork recovery requires a matching completion even on exit zero", async () => {
+		await page.click("#playlistModeSelectiveBtn");
+		await page.evaluate(() => window.electronAPI.clipboard.writeText("https://www.youtube.com/playlist?list=PLselective123"));
+		await page.click("#pasteLinkSelective");
+		await expect(page.locator(".selective-item-card")).toHaveCount(2);
+		await clearExecutedCommands(page);
+		await page.evaluate(file => {
+			window.__mockPlaylistIndices = args => {
+				const first = args.includes("--embed-thumbnail");
+				const id = args.at(-1).includes("vid1") ? "vid1" : "vid2";
+				const identity = JSON.stringify([file, id, "Youtube"]);
+				window.__mockExitCode = first ? 1 : 0;
+				window.__mockDownloadStderr = first
+					? "YT_ART EmbedThumbnail started NA " + identity + "\nERROR: Postprocessing: Conversion failed!\n"
+					: id === "vid1" ? "YT_ART MoveFiles finished NA " + identity + "\n" : "";
+				return [];
+			};
+		}, __filename);
+		await page.click("#selectiveDownloadBtn");
+		await page.waitForFunction(() => !window.playlistDownloader.selectiveState.isDownloading);
+		expect(await getExecutedCommands(page)).toHaveLength(4);
+		expect(await page.evaluate(() => window.playlistDownloader.selectiveState.entries.map(e => e.status)))
+			.toEqual(["completed", "error"]);
+	});
+
 	test("selective playlist mode fetches entries and downloads selected video with custom format", async () => {
 		const playlistUrl = "https://www.youtube.com/playlist?list=PLselective123";
 
@@ -289,6 +532,7 @@ test.describe("Playlist Page Download Tests", () => {
 		const vid2Cmd = commands.find((cmd) => cmd.some((arg) => typeof arg === "string" && arg.includes("vid2")));
 
 		expect(vid1Cmd).toBeDefined();
+		expect(vid1Cmd).toContain("--embed-thumbnail");
 		expect(vid1Cmd).toContain("--no-playlist");
 		expect(vid1Cmd.join(" ")).toContain("height<=720");
 		expect(vid1Cmd).toContain("mp4");
@@ -297,6 +541,7 @@ test.describe("Playlist Page Download Tests", () => {
 		expect(vid1Cmd.join(" ")).not.toContain("/NA/");
 
 		expect(vid2Cmd).toBeDefined();
+		expect(vid2Cmd).toContain("--embed-thumbnail");
 		expect(vid2Cmd).toContain("-x");
 		expect(vid2Cmd).toContain("--audio-format");
 		expect(vid2Cmd).toContain("mp3");
