@@ -48,6 +48,15 @@ test.describe("Preferences Page Tests", () => {
 		await page.click('button[data-tab="dependencies"]');
 		await expect(page.locator("#dependenciesTab")).toHaveClass(/active/);
 
+		for (const id of ["depYtdlpPath", "depFfmpegPath"]) {
+			const path = page.locator("#" + id);
+			const fullPath = await path.textContent();
+			expect(fullPath).toBeTruthy();
+			await expect(path).toHaveAttribute("title", fullPath);
+			await path.locator("..").locator(".copy-path").click();
+			await expect.poll(() => page.evaluate(() => window.electronAPI.clipboard.readText())).toBe(fullPath);
+		}
+
 		// Default yt-dlp channel box should be visible for bundled source
 		await expect(page.locator("#depYtdlpChannelBox")).toBeVisible();
 
@@ -98,6 +107,45 @@ test.describe("Preferences Page Tests", () => {
 		await expect(maxDownloadsBox).not.toHaveClass(/item-hidden/);
 	});
 
+	test("inline clear button works with pointer and keyboard", async () => {
+		const search = page.locator("#settingsSearch");
+		const clear = page.locator("#settingsSearchReset");
+		await expect(clear).toBeHidden();
+		await search.fill("proxy");
+		await expect(clear).toHaveAccessibleName("Clear search");
+		await expect(clear).toHaveCSS("cursor", "pointer");
+		await clear.click();
+		await expect(search).toHaveValue("");
+		await expect(search).toBeFocused();
+		await expect(clear).toBeHidden();
+		await search.fill("missing-setting");
+		await search.press("Tab");
+		await expect(clear).toBeFocused();
+		await clear.press("Enter");
+		await expect(page.locator("#settingsEmpty")).toBeHidden();
+		await expect(search).toBeFocused();
+	});
+
+	test("empty search results clear back to the selected settings tab", async () => {
+		await page.click('[data-tab="media"]');
+		const search = page.locator("#settingsSearch");
+		const empty = page.locator("#settingsEmpty");
+		await expect(empty).toBeHidden();
+		const query = "Missing<Setting>$&";
+		await search.fill(query);
+		await expect(empty).toBeVisible();
+		await expect(empty).toContainText(query);
+		await search.fill("proxy");
+		await expect(empty).toBeHidden();
+		await search.fill(query);
+		await page.click("#clearSettingsSearch");
+		await expect(empty).toBeHidden();
+		await expect(search).toHaveValue("");
+		await expect(search).toBeFocused();
+		await expect(page.locator("#mediaTab")).toBeVisible();
+		await expect(page.locator("#generalTab")).toBeHidden();
+	});
+
 	test("general settings update localStorage", async () => {
 		await page.selectOption("#selectLanguage", "es-ES");
 		const savedLocale = await page.evaluate(() => localStorage.getItem("locale"));
@@ -125,8 +173,8 @@ test.describe("Preferences Page Tests", () => {
 		expect(savedTray).toBe("true");
 
 		await page.evaluate(() => {
-			const cb = document.getElementById("autoUpdateDisabled");
-			cb.checked = true;
+			const cb = document.getElementById("autoUpdateEnabled");
+			cb.checked = false;
 			cb.dispatchEvent(new Event("change", { bubbles: true }));
 		});
 		const savedAutoUpdate = await page.evaluate(() => localStorage.getItem("autoUpdate"));
@@ -170,6 +218,36 @@ test.describe("Preferences Page Tests", () => {
 		});
 		const showMore = await page.evaluate(() => localStorage.getItem("showMoreFormats"));
 		expect(showMore).toBe("true");
+	});
+
+	test("template presets update only the indicated field", async () => {
+		await page.click('[data-tab="advanced"]');
+		const target = page.locator("#templateTarget");
+		const reset = page.locator("#resetAudioFilenameTemplate");
+		await expect(target).toHaveText("Audio filename template");
+		await expect(reset).toBeDisabled();
+		await page.click('[data-translate="presetUploader"]');
+		await expect(page.locator("#filenameTemplateAudio")).toHaveValue("%(uploader)s - %(title)s.%(ext)s");
+		await expect(page.locator("#filenameTemplateVideo")).toHaveValue("%(title)s.%(ext)s");
+		await reset.click();
+		await expect(reset).toBeDisabled();
+		await expect(page.locator("#filenameTemplateAudio")).toHaveValue("%(title)s.%(ext)s");
+
+		await page.fill("#settingsSearch", "video filename");
+		await expect(target).toHaveText("Video filename template");
+		await page.click('[data-translate="presetId"]');
+		await expect(page.locator("#filenameTemplateVideo")).toHaveValue("%(title)s [%(id)s].%(ext)s");
+		await page.fill("#settingsSearch", "");
+	});
+
+	test("updates use positive switch semantics and display the installed version", async () => {
+		await expect(page.locator("#installedVersion")).not.toBeEmpty();
+		const updates = page.locator("#autoUpdateEnabled");
+		await expect(updates).toBeChecked();
+		await updates.evaluate(input => input.click());
+		expect(await page.evaluate(() => localStorage.getItem("autoUpdate"))).toBe("false");
+		await updates.evaluate(input => input.click());
+		expect(await page.evaluate(() => localStorage.getItem("autoUpdate"))).toBe("true");
 	});
 
 	test("output templates inputs update localStorage and reset buttons restore defaults", async () => {
