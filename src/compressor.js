@@ -170,6 +170,7 @@ async function startCompression() {
 	}
 
 	isCompressing = true;
+	getId("compressionActivity").hidden = false;
 	isCancelled = false;
 	if (dom.compressBtn) dom.compressBtn.disabled = true;
 	if (dom.fileInput) dom.fileInput.disabled = true;
@@ -214,6 +215,7 @@ async function startCompression() {
 		currentItemId = "";
 		isCancelled = false;
 		isCompressing = false;
+		getId("compressionActivity").hidden = true;
 		if (dom.compressBtn) dom.compressBtn.disabled = false;
 		if (dom.fileInput) dom.fileInput.disabled = false;
 	}

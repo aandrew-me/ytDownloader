@@ -36,8 +36,10 @@ export async function switchView(targetViewId) {
 	navItems.forEach((item) => {
 		if (item.dataset.target === targetViewId) {
 			item.classList.add("active");
+			item.setAttribute("aria-current", "page");
 		} else {
 			item.classList.remove("active");
+			item.removeAttribute("aria-current");
 		}
 	});
 
@@ -82,11 +84,73 @@ export function toggleSidebar(collapse) {
 	const classes = document.documentElement.classList;
 	const shouldCollapse = collapse ?? !classes.contains("sidebar-collapsed");
 	classes.toggle("sidebar-collapsed", shouldCollapse);
+	getId("sidebarCollapseBtn").setAttribute("aria-expanded", String(!shouldCollapse));
 	localStorage.setItem("sidebarCollapsed", String(shouldCollapse));
 }
 window.toggleSidebar = toggleSidebar;
 
+function initSidebarHints() {
+	const tooltip = getId("sidebarTooltip");
+	const nav = getId("sidebarNav");
+	const theme = getId("themeToggle");
+	let activeItem;
+	let timer;
+	function hide() {
+		clearTimeout(timer);
+		activeItem = null;
+		tooltip.hidePopover();
+	}
+
+	for (const item of [...nav.querySelectorAll(".nav-item"), theme]) {
+		function show() {
+			hide();
+			const label = item === theme ? getId("themeLabel") : item.querySelector("span");
+			if (!document.documentElement.classList.contains("sidebar-collapsed") &&
+				(item === theme || label.scrollWidth <= label.clientWidth)) return;
+			const rect = item.getBoundingClientRect();
+			const detail = item === theme ? theme.selectedOptions[0]?.textContent : item.querySelector(".nav-badge, .nav-dot:not([hidden])")?.textContent;
+			tooltip.textContent = [label.textContent, detail].filter(Boolean).join(" · ");
+			tooltip.style.left = getId("sidebar").getBoundingClientRect().right + 8 + "px";
+			activeItem = item;
+			tooltip.showPopover();
+			tooltip.style.top = rect.top + (rect.height - tooltip.offsetHeight) / 2 + "px";
+		}
+		const activity = item.querySelector(".nav-badge, .nav-dot");
+		if (activity) {
+			new MutationObserver(() => {
+				if (activeItem === item) show();
+			}).observe(activity, { childList: true, attributeFilter: ["hidden"] });
+		}
+		if (item === theme) {
+			theme.addEventListener("change", () => {
+				if (activeItem === theme) show();
+			});
+		}
+		item.addEventListener("pointerenter", () => {
+			hide();
+			timer = setTimeout(show, 250);
+		});
+		item.addEventListener("focus", () => {
+			if (item.matches(":focus-visible")) show();
+		});
+		for (const event of ["blur", "pointerleave", "pointerdown", "click"]) {
+			item.addEventListener(event, hide);
+		}
+	}
+	nav.addEventListener("scroll", hide);
+	window.addEventListener("resize", hide);
+	// The outgoing view emits a non-bubbling event.
+	document.addEventListener("view-hidden", hide, { capture: true });
+	document.addEventListener("translations-loaded", hide);
+	document.addEventListener("keydown", event => {
+		if (event.key === "Escape") hide();
+	});
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+	initSidebarHints();
+	getId("sidebarCollapseBtn").setAttribute("aria-expanded",
+		String(!document.documentElement.classList.contains("sidebar-collapsed")));
 	getId("sidebarCollapseBtn")?.addEventListener("click", () => toggleSidebar());
 	document.querySelector(".sidebar-brand-left")?.addEventListener("click", () => {
 		if (document.documentElement.classList.contains("sidebar-collapsed")) {

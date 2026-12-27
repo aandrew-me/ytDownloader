@@ -50,7 +50,7 @@ for (const m of dtMatches) {
 }
 console.log(`✓ All ${dtMatches.length} data-translate attributes reference valid translation keys.`);
 
-// 3. Check sidebar buttons have data-translate-title
+// 3. The toggle uses a native title. Navigation hints use the translated label.
 const sidebarButtons = [
   'sidebarCollapseBtn',
   'homeWin',
@@ -65,15 +65,16 @@ const sidebarButtons = [
 ];
 
 for (const btnId of sidebarButtons) {
-  const btnRegex = new RegExp(`<button[^>]*id=["']${btnId}["'][^>]*>`, 'i');
+  const btnRegex = new RegExp(`<button[^>]*id=["']${btnId}["'][^>]*>([\\s\\S]*?)</button>`, 'i');
   const match = htmlContent.match(btnRegex);
   assert(match, `Sidebar button #${btnId} not found in index.html`);
-  assert(
-    match[0].includes('data-translate-title='),
-    `Sidebar button #${btnId} is missing data-translate-title attribute`
-  );
+  if (btnId === 'sidebarCollapseBtn') {
+    assert(/^<button[^>]*data-translate-title=["']toggleSidebar["']/.test(match[0]), 'Missing translated sidebar toggle title');
+  } else {
+    assert(/<span\b[^>]*data-translate=["'][^"']+["']/.test(match[1]), `Missing translated navigation label on #${btnId}`);
+  }
 }
-console.log(`✓ All ${sidebarButtons.length} sidebar buttons have data-translate-title attributes.`);
+console.log('✓ Sidebar toggle and navigation labels are translatable.');
 
 // 4. Check i18n.__ calls in src
 const srcFiles = fs.readdirSync(srcDir).filter(f => f.endsWith('.js'));
