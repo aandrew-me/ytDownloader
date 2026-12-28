@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "Video có âm thanh",
+	"audioOnly": "Chỉ âm thanh",
+	"audioTrack": "Bản âm thanh",
 	"noSettingsFound": "Không tìm thấy cài đặt",
 	"settingsEmptyHint": "Kiểm tra chính tả của “{query}” hoặc thử từ khóa khác.",
 	"clearSettingsSearch": "Xóa tìm kiếm",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "Bản sao lưu đăng ký vượt quá 16 MB.",
 	"subscriptionsBackupChooseFile": "Chọn tệp sao lưu đăng ký.",
 	"subscriptionsBackupFileChanged": "Bản sao lưu đăng ký đã thay đổi trong quá trình đọc.",
-	"subscriptionsBackupInvalidJson": "Bản sao lưu đăng ký không phải là JSON hợp lệ."
+	"subscriptionsBackupInvalidJson": "Bản sao lưu đăng ký không phải là JSON hợp lệ.",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

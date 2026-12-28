@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "音声付き動画",
+	"audioOnly": "音声のみ",
+	"audioTrack": "音声トラック",
 	"noSettingsFound": "設定が見つかりません",
 	"settingsEmptyHint": "「{query}」の表記を確認するか、別のキーワードをお試しください。",
 	"clearSettingsSearch": "検索をクリア",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "サブスクリプションのバックアップが16 MBを超えています。",
 	"subscriptionsBackupChooseFile": "サブスクリプションのバックアップファイルを選択してください。",
 	"subscriptionsBackupFileChanged": "読み取り中にサブスクリプションのバックアップが変更されました。",
-	"subscriptionsBackupInvalidJson": "サブスクリプションのバックアップは有効なJSONではありません。"
+	"subscriptionsBackupInvalidJson": "サブスクリプションのバックアップは有効なJSONではありません。",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

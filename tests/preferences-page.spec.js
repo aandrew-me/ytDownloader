@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const os = require("os");
+const { basename } = require("node:path");
 const { launchApp } = require("./helpers/electronApp");
 
 test.describe("Preferences Page Tests", () => {
@@ -395,10 +396,9 @@ test.describe("Preferences Page Tests", () => {
 
 		await page.click("#selectLocationPref");
 
-		await page.waitForFunction((expected) => {
-			const el = document.getElementById("homePathDisplay") || document.getElementById("path");
-			return el && el.textContent === expected;
-		}, testPath);
+		const homePath = page.locator("#homePathDisplay");
+		await expect(homePath).toHaveText(basename(testPath));
+		await expect(homePath).toHaveAttribute("title", testPath);
 
 		const savedPath = await page.evaluate(() => localStorage.getItem("downloadPath"));
 		expect(savedPath).toBe(testPath);

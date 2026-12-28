@@ -4,11 +4,6 @@
 }
 
 @font-face {
-	font-family: "Ubuntu";
-	src: url("../fonts/Ubuntu-Regular.ttf") format("truetype");
-}
-
-@font-face {
 	font-family: "Inter";
 	src: url("../fonts/Inter.ttf") format("truetype");
 }

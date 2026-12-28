@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "Videó hanggal",
+	"audioOnly": "Csak hang",
+	"audioTrack": "Hangsáv",
 	"noSettingsFound": "Nincs ilyen beállítás",
 	"settingsEmptyHint": "Ellenőrizze a „{query}” helyesírását, vagy próbáljon másik kulcsszót.",
 	"clearSettingsSearch": "Keresés törlése",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "A feliratkozások biztonsági mentése meghaladja a 16 MB-ot.",
 	"subscriptionsBackupChooseFile": "Válasszon egy biztonsági mentési fájlt a feliratkozásokhoz.",
 	"subscriptionsBackupFileChanged": "A feliratkozások biztonsági mentése megváltozott az olvasás közben.",
-	"subscriptionsBackupInvalidJson": "A feliratkozások biztonsági mentése nem érvényes JSON."
+	"subscriptionsBackupInvalidJson": "A feliratkozások biztonsági mentése nem érvényes JSON.",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

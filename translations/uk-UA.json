@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "Відео зі звуком",
+	"audioOnly": "Лише аудіо",
+	"audioTrack": "Аудіодоріжка",
 	"noSettingsFound": "Налаштувань не знайдено",
 	"settingsEmptyHint": "Перевірте написання «{query}» або спробуйте інше слово.",
 	"clearSettingsSearch": "Очистити пошук",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "Резервна копія підписок перевищує 16 МБ.",
 	"subscriptionsBackupChooseFile": "Виберіть файл резервної копії підписок.",
 	"subscriptionsBackupFileChanged": "Резервна копія підписок змінилася під час читання.",
-	"subscriptionsBackupInvalidJson": "Резервна копія підписок не є коректним JSON."
+	"subscriptionsBackupInvalidJson": "Резервна копія підписок не є коректним JSON.",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

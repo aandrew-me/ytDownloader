@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "Vídeo com áudio",
+	"audioOnly": "Apenas áudio",
+	"audioTrack": "Faixa de áudio",
 	"noSettingsFound": "Nenhuma configuração encontrada",
 	"settingsEmptyHint": "Verifique a grafia de “{query}” ou tente outra palavra-chave.",
 	"clearSettingsSearch": "Limpar pesquisa",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "O backup das inscrições excede 16 MB.",
 	"subscriptionsBackupChooseFile": "Escolha um arquivo de backup das inscrições.",
 	"subscriptionsBackupFileChanged": "O backup das inscrições foi alterado durante a leitura.",
-	"subscriptionsBackupInvalidJson": "O backup das inscrições não é um JSON válido."
+	"subscriptionsBackupInvalidJson": "O backup das inscrições não é um JSON válido.",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

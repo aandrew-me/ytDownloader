@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "Wideo z dźwiękiem",
+	"audioOnly": "Tylko dźwięk",
+	"audioTrack": "Ścieżka dźwiękowa",
 	"noSettingsFound": "Nie znaleziono ustawień",
 	"settingsEmptyHint": "Sprawdź pisownię „{query}” lub spróbuj innego słowa kluczowego.",
 	"clearSettingsSearch": "Wyczyść wyszukiwanie",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "Kopia zapasowa subskrypcji przekracza 16 MB.",
 	"subscriptionsBackupChooseFile": "Wybierz plik kopii zapasowej subskrypcji.",
 	"subscriptionsBackupFileChanged": "Kopia zapasowa subskrypcji zmieniła się podczas odczytu.",
-	"subscriptionsBackupInvalidJson": "Kopia zapasowa subskrypcji nie jest poprawnym plikiem JSON."
+	"subscriptionsBackupInvalidJson": "Kopia zapasowa subskrypcji nie jest poprawnym plikiem JSON.",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

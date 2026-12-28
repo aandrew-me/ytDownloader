@@ -69,13 +69,11 @@ const CONSTANTS = {
 		// Hidden Info Panel
 		HIDDEN_PANEL: "hidden",
 		CLOSE_HIDDEN_BTN: "closeHidden",
-		TITLE_CONTAINER: "title",
 		TITLE_INPUT: "titleName",
 		URL_INPUTS: ".url",
 		AUDIO_PRESENT_SECTION: "audioPresent",
 		QUIT_APP_BTN: "quitAppBtn",
 		// Format Selectors
-		VIDEO_FORMAT_SELECT_CONTAINER: "videoFormatSelectContainer",
 		VIDEO_FORMAT_SELECT: "videoFormatSelect",
 		AUDIO_FORMAT_SELECT: "audioFormatSelect",
 		AUDIO_FOR_VIDEO_FORMAT_SELECT: "audioForVideoFormatSelect",
@@ -1349,11 +1347,48 @@ class YtDownloaderApp {
 				);
 				this._updateAutoModeUI();
 			});
+		$("downloadDestination").onclick = () => $("homePathPicker").click();
 		document
 			.getElementById("homePathPicker")
 			?.addEventListener("click", () =>
 				ipcRenderer.send("select-location-main", ""),
 			);
+
+		const home = $("view-home");
+		const editable = 'input, textarea:not(#batchUrlsInput), [contenteditable]';
+		home.addEventListener("dragover", event => {
+			const types = event.dataTransfer.types;
+			if (types.includes("Files") || this.state.isFetchingInfo || this.state.isBatchRunning) return;
+			if (!types.includes("text/uri-list") && !types.includes("text/plain")) return;
+			if (event.target.closest(editable)) {
+				home.classList.remove("drag-over");
+				return;
+			}
+			event.preventDefault();
+			event.dataTransfer.dropEffect = "copy";
+			home.classList.add("drag-over");
+		});
+		home.addEventListener("dragleave", event => {
+			if (!home.contains(event.relatedTarget)) home.classList.remove("drag-over");
+		});
+		home.addEventListener("drop", event => {
+			home.classList.remove("drag-over");
+			if (event.target.closest(editable)) return;
+			event.preventDefault();
+			if (event.dataTransfer.files.length || this.state.isFetchingInfo || this.state.isBatchRunning) return;
+			const text = event.dataTransfer.getData("text/uri-list") || event.dataTransfer.getData("text/plain");
+			const links = text.split(/\r?\n/).map(line => line.trim())
+				.filter(line => this._isSafeWebUrl(line));
+			if (!links.length) return;
+			if (this.state.mode === "single" && links.length === 1) {
+				this.getInfo(links[0]);
+				return;
+			}
+			if (this.state.mode === "single") this._switchHomeMode("multiple");
+			const input = $("batchUrlsInput");
+			input.value = [input.value.trimEnd(), ...links].filter(Boolean).join("\n");
+			input.focus();
+		});
 
 		// Batch controls listeners
 		document
@@ -1485,6 +1520,29 @@ class YtDownloaderApp {
 				}
 			},
 		);
+
+		$("resetHomeRange").addEventListener("click", () => {
+			$("min-time").focus();
+			this.setVideoLength(Number($("max-slider").max));
+			$("advanced").dispatchEvent(new Event("input"));
+		});
+		$("resetHomeOptions").addEventListener("click", () => {
+			const audioOnly = $("audioToggle").querySelector("button").ariaPressed === "true";
+			$(audioOnly ? "advancedAudioToggle" : "advancedVideoToggle").focus();
+			this.setVideoLength(Number($("max-slider").max));
+			for (const id of ["quitChecked", "subChecked", "compatibleModeChecked"]) {
+				$(id).checked = false;
+			}
+			const output = $("homeOutputFormatSelect");
+			output.disabled = false;
+			output.value = "auto";
+			const language = $("subLanguageSelect");
+			language.value = Array.from(language.options).find(option => option.defaultSelected)?.value ?? "";
+			$("subFormatSelect").value = "srt";
+			$("customArgsInputHome").value = "";
+			$("homeCustomOptions").open = false;
+			$("advanced").dispatchEvent(new Event("input"));
+		});
 
 		// IPC listeners
 		ipcRenderer.on("link", (event, text) => this.getInfo(text));
@@ -1701,11 +1759,11 @@ class YtDownloaderApp {
 				infoJsonFetchedAt: metadata._infoJsonFetchedAt || null,
 			};
 			this.setVideoLength(durationInt);
-			this._populateFormatSelectors(metadata.formats || []);
 			this._populateSubtitles(
 				metadata.subtitles,
 				metadata.automatic_captions,
 			);
+			this._populateFormatSelectors(metadata.formats || []);
 
 			if (this.state.mode === "single" && this.state.isAutoMode) {
 				this.handleDownloadRequest(this.state.batchPreset.type);
@@ -3106,11 +3164,12 @@ class YtDownloaderApp {
 				} catch (_) {}
 			}
 		}
-		this._hideInfoPanel();
+		this._hideInfoPanel(true);
 		$(CONSTANTS.DOM_IDS.LOADING_WRAPPER).style.display = "flex";
 		this._clearError();
 		const customArgsHome = $("customArgsInputHome");
 		if (customArgsHome) customArgsHome.value = "";
+		$("homeCustomOptions").open = false;
 		$(CONSTANTS.DOM_IDS.VIDEO_FORMAT_SELECT).innerHTML = "";
 		$(CONSTANTS.DOM_IDS.AUDIO_FORMAT_SELECT).innerHTML = "";
 		const noAudioTxt = i18n.__("noAudio");
@@ -3153,21 +3212,13 @@ class YtDownloaderApp {
 	 * @param {Array} formats The formats array from yt-dlp metadata.
 	 */
 	_populateFormatSelectors(formats) {
-		const videoSelectId = CONSTANTS.DOM_IDS.VIDEO_FORMAT_SELECT;
-		const audioSelectId = CONSTANTS.DOM_IDS.AUDIO_FORMAT_SELECT;
-		const audioForVideoSelectId =
-			CONSTANTS.DOM_IDS.AUDIO_FOR_VIDEO_FORMAT_SELECT;
-
+		const sizes = new Map();
+		const formatter = new Intl.NumberFormat(navigator.language, {
+			style: "unit", unit: "megabyte", maximumFractionDigits: 1,
+		});
+		const formatSize = mb => formatter.format(mb >= 10 ? Math.round(mb) : mb);
 		const {videoQuality, videoCodec, showMoreFormats} =
 			this.state.preferences;
-
-		const videoContainer = $(CONSTANTS.DOM_IDS.VIDEO_FORMAT_SELECT_CONTAINER);
-		if (videoContainer) {
-			videoContainer.classList.toggle(
-				"extended-format-select",
-				Boolean(showMoreFormats),
-			);
-		}
 
 		let bestMatchHeight = 0;
 
@@ -3221,6 +3272,7 @@ class YtDownloaderApp {
 		// Separate audio formats
 		const audioOnlyFormats = formats.filter(
 			(f) =>
+				(showMoreFormats || f.ext !== "webm") &&
 				formatHasAudio(f) &&
 				(f.vcodec === "none" || f.video_ext === "none"),
 		);
@@ -3308,7 +3360,6 @@ class YtDownloaderApp {
 		});
 
 		let isAVideoSelected = false;
-		let selectedVideoHasAudio = false;
 
 		const videoOptions = [];
 		const audioOptions = [];
@@ -3323,13 +3374,14 @@ class YtDownloaderApp {
 				sizeInMB = format.filesize_approx / 1000000;
 				isApprox = true;
 			} else if (this.state.videoInfo.duration && format.tbr) {
-				sizeInMB = (this.state.videoInfo.duration * format.tbr) / 8192;
+				sizeInMB = (this.state.videoInfo.duration * format.tbr) / 8000;
 				isApprox = true;
 			}
 
+			sizes.set(String(format.format_id), sizeInMB);
 			const displaySize = sizeInMB
-				? `${isApprox ? "~" : ""}${sizeInMB.toFixed(2)} MB`
-				: i18n.__("unknownSize");
+				? `${isApprox ? "~" : ""}${formatSize(sizeInMB)}`
+				: "—";
 
 			if (format.video_ext !== "none" && format.vcodec !== "none") {
 				if (
@@ -3349,17 +3401,20 @@ class YtDownloaderApp {
 				) {
 					isSelected = true;
 					isAVideoSelected = true;
-					selectedVideoHasAudio = hasAudio;
 				}
 
-				const quality = `${format.height || "???"}p${format.fps === 60 ? "60" : ""}`;
+				const quality = [
+					format.height ? Number(format.height) + "p" : i18n.__("video"),
+					Number(format.fps) > 0 && Math.round(format.fps) + " fps",
+					format.dynamic_range,
+				].filter(Boolean).join(" · ");
 				const vcodecText = formatVideoCodec(format.vcodec);
 
 				let audioMarkup = `<div class="audio-placeholder"></div>`;
 				if (hasAudio) {
 					const langName = getLanguageName(format.language);
 					const langSpan = langName
-						? `<span class="lang-text">${langName}</span>`
+						? `<span class="lang-text">${escapeHtml(langName)}</span>`
 						: "";
 
 					if (langName) {
@@ -3381,9 +3436,7 @@ class YtDownloaderApp {
 
 				const bitrateText = formatBitrate(format.vbr || format.tbr);
 
-				const codecHtml = showMoreFormats
-					? `<span class="codec-text">${vcodecText}</span>`
-					: "";
+				const codecHtml = `<span class="codec-text">${escapeHtml(vcodecText)}</span>`;
 
 				const bitrateHtml = showMoreFormats
 					? `<span class="bitrate-text">${bitrateText}</span>`
@@ -3401,8 +3454,8 @@ class YtDownloaderApp {
 
 				const htmlContent = `
                 <div class="modern-option-row ${gridClass}">
-                    <span class="main-text">${quality}</span>
-                    <span class="badge badge-format">${format.ext}</span>
+                    <span class="main-text">${escapeHtml(quality)}${isSelected ? `<small class="format-recommendation">${escapeHtml(i18n.__("qualityBalancedDesc"))}</small>` : ""}</span>
+                    <span class="badge badge-format">${escapeHtml(format.ext)}</span>
                     ${codecHtml}
                     ${bitrateHtml}
                     <span class="size-text">${displaySize}</span>
@@ -3426,9 +3479,13 @@ class YtDownloaderApp {
 
 				const audioExt = format.ext === "webm" ? "opus" : format.ext;
 
-				const formatNote = format.format_note
-					? format.format_note
-					: i18n.__("unknownQuality");
+				const note = /^default, high$/i.test(format.format_note)
+					? i18n.__("qualityHigh")
+					: format.format_note;
+				const language = getLanguageName(format.language);
+				const formatNote = language && note?.toLowerCase().startsWith(language.toLowerCase())
+					? note
+					: [language, note].filter(Boolean).join(" · ") || i18n.__("unknownQuality");
 
 				const isStandaloneSelected =
 					bestStandaloneAudio &&
@@ -3437,8 +3494,8 @@ class YtDownloaderApp {
 				// HTML for Audio Grid
 				const htmlContent = `
                 <div class="modern-option-row audio-grid">
-                    <span class="main-text">${formatNote}</span>
-                    <span class="badge badge-format">${audioExt}</span>
+                    <span class="main-text">${escapeHtml(formatNote)}</span>
+                    <span class="badge badge-format">${escapeHtml(audioExt)}</span>
                     <span class="size-text">${displaySize}</span>
                 </div>
             `;
@@ -3452,17 +3509,12 @@ class YtDownloaderApp {
 			}
 		});
 
-		const hasAudioTrack = formats.some(
-			(f) =>
-				formatHasAudio(f) &&
-				(f.vcodec === "none" || f.video_ext === "none"),
-		);
-
-		const audioSection = $(CONSTANTS.DOM_IDS.AUDIO_PRESENT_SECTION);
-
-		if (audioSection) {
-			audioSection.style.display = hasAudioTrack ? "block" : "none";
-		}
+		const hasAudioTrack = audioOptions.length > 0;
+		$(CONSTANTS.DOM_IDS.AUDIO_PRESENT_SECTION).hidden = !hasAudioTrack;
+		$("audioDownload").hidden = !hasAudioTrack;
+		$("videoDownload").hidden = !videoOptions.length;
+		$("videoToggle").hidden = !videoOptions.length;
+		if (!videoOptions.length) selectAudio(false);
 
 		const videoSelectEl = $(CONSTANTS.DOM_IDS.VIDEO_FORMAT_SELECT);
 		const audioSelectEl = $(CONSTANTS.DOM_IDS.AUDIO_FORMAT_SELECT);
@@ -3500,6 +3552,9 @@ class YtDownloaderApp {
 					},
 				},
 			});
+			const label = domElement.labels[0];
+			const control = domElement.parentElement.querySelector(".ss-main");
+			if (label && control) control.setAttribute("aria-label", label.textContent);
 		};
 
 		if (videoOptions.length > 0) {
@@ -3516,7 +3571,7 @@ class YtDownloaderApp {
 				opt.value.startsWith(`${bestAudioForVideo.format_id}|`);
 			return {
 				...opt,
-				selected: !selectedVideoHasAudio && Boolean(isMatch),
+				selected: Boolean(isMatch),
 			};
 		});
 
@@ -3525,7 +3580,7 @@ class YtDownloaderApp {
 		audioForVideoOptions.push({
 			text: noAudioTxt,
 			value: "none|none",
-			selected: Boolean(selectedVideoHasAudio || !bestAudioForVideo),
+			selected: !bestAudioForVideo,
 			html: `
         <div class="modern-option-row audio-grid">
             <span class="main-text">${noAudioTxt}</span>
@@ -3534,6 +3589,53 @@ class YtDownloaderApp {
 		});
 
 		mountSlimSelect(audioForVideoSelectEl, audioForVideoOptions);
+
+		const updateSummary = () => {
+			const audioOnly = $("audioToggle").querySelector("button").ariaPressed === "true";
+			const [videoId, , , , audioFlag] = videoSelectEl.value.split("|");
+			const integrated = audioFlag === "hasAudio";
+			$("audioForVideo").hidden = integrated || !hasAudioTrack;
+			const trackId = audioForVideoSelectEl.value.split("|")[0];
+			const separate = !integrated && hasAudioTrack && trackId !== "none";
+			const audioId = audioOnly ? audioSelectEl.value.split("|")[0] : trackId;
+			const videoButton = $("videoToggle").querySelector("button");
+			const videoLabel = integrated || separate ? "videoWithAudio" : "video";
+			videoButton.dataset.translate = videoLabel;
+			videoButton.textContent = i18n.__(videoLabel);
+			const videoSize = sizes.get(videoId);
+			const audioSize = sizes.get(audioId);
+			const range = $("min-slider").valueAsNumber > 0 ||
+				$("max-slider").valueAsNumber < Number($("max-slider").max);
+			const compatible = $("compatibleModeChecked").checked;
+			const output = $("homeOutputFormatSelect").value !== "auto" && !compatible;
+			const configured = Boolean($("customArgsInputHome").value.trim());
+			const common = [$("quitChecked").checked, $("subChecked").checked, range, configured].filter(Boolean).length;
+			const enabled = common + Number(!audioOnly && (compatible || output));
+			const subtitlesSelection = $("subLanguageSelect").selectedOptions[0];
+			const changedSubtitles = (subtitlesSelection && !subtitlesSelection.defaultSelected)
+				|| $("subFormatSelect").value !== "srt";
+			$("homeArgsConfigured").hidden = !configured;
+			$("resetHomeOptions").hidden = !(enabled || changedSubtitles);
+			for (const count of document.querySelectorAll("#hidden .option-count")) {
+				count.textContent = enabled ? String(enabled) : "";
+			}
+			let estimate = "";
+			if (!range && !this.state.videoInfo.is_live) {
+				const total = audioOnly ? audioSize : videoSize + (separate ? audioSize : 0);
+				if (!audioOnly && separate && (!audioSize || !videoSize)) {
+					const part = mb => mb ? "≈ " + formatSize(mb) : "—";
+					estimate = i18n.__("video") + " " + part(videoSize)
+						+ " · " + i18n.__("audio") + " " + part(audioSize);
+				} else if (total && (!audioOnly || hasAudioTrack)) {
+					estimate = i18n.__("totalSize") + " ≈ " + formatSize(total);
+				}
+			}
+			$("downloadEstimate").textContent = estimate;
+		};
+		$("hidden").onchange = updateSummary;
+		$("advanced").oninput = updateSummary;
+		$("btnContainer").onclick = updateSummary;
+		updateSummary();
 	}
 
 	/**
@@ -3541,21 +3643,49 @@ class YtDownloaderApp {
 	 */
 	_displayInfoPanel() {
 		const info = this.state.videoInfo;
-		const titleContainer = $(CONSTANTS.DOM_IDS.TITLE_CONTAINER);
-
-		titleContainer.innerHTML = ""; // Clear previous content
-		titleContainer.append(
-			Object.assign(document.createElement("b"), {
-				textContent: i18n.__("title") + ": ",
-			}),
-			Object.assign(document.createElement("input"), {
-				className: "title",
-				id: CONSTANTS.DOM_IDS.TITLE_INPUT,
-				type: "text",
-				value: `${info.title}`,
-				onchange: (e) => (this.state.videoInfo.title = e.target.value),
-			}),
-		);
+		const title = $(CONSTANTS.DOM_IDS.TITLE_INPUT);
+		const editTitle = $("editMediaTitle");
+		const heading = editTitle.querySelector("span");
+		const editor = $("titleEditor");
+		const apply = $("applyTitle");
+		const finishEditing = (save, restoreFocus = true) => {
+			if (save) info.title = title.value.replace(/[\r\n]+/g, " ").trim() || info.title;
+			heading.textContent = editTitle.title = title.value = info.title;
+			editTitle.hidden = false;
+			editor.hidden = true;
+			if (restoreFocus) editTitle.focus();
+		};
+		finishEditing(false, false);
+		editTitle.onclick = () => {
+			editTitle.hidden = true;
+			editor.hidden = false;
+			apply.disabled = false;
+			title.focus();
+			title.select();
+		};
+		title.oninput = () => { apply.disabled = !title.value.trim(); };
+		apply.onclick = () => finishEditing(true);
+		$("cancelTitle").onclick = () => finishEditing(false);
+		editor.onkeydown = event => {
+			if (event.isComposing) return;
+			if (event.key === "Escape" || (event.key === "Enter" && event.target === title)) {
+				event.preventDefault();
+				event.stopPropagation();
+				if (event.key === "Escape" || !apply.disabled) finishEditing(event.key === "Enter");
+			}
+		};
+		editor.onfocusout = event => {
+			if (!editor.hidden && !editor.contains(event.relatedTarget)) finishEditing(true, false);
+		};
+		const image = $("previewImage");
+		image.hidden = true;
+		image.onload = () => { image.hidden = false; };
+		image.onerror = () => { image.hidden = true; };
+		if (info.thumbnail && this._isSafeWebUrl(info.thumbnail)) image.src = info.thumbnail;
+		else image.removeAttribute("src");
+		$("previewMeta").textContent = [
+			info.channel, info.extractor_key, info.duration && formatTime(info.duration),
+		].filter(Boolean).join(" · ");
 
 		document
 			.querySelectorAll(CONSTANTS.DOM_IDS.URL_INPUTS)
@@ -3791,6 +3921,7 @@ class YtDownloaderApp {
 	 */
 	_populateSubtitles(subtitles = {}, autoCaptions = {}) {
 		const subSelect = $(CONSTANTS.DOM_IDS.SUB_LANGUAGE_SELECT);
+		const subFormat = $(CONSTANTS.DOM_IDS.SUB_FORMAT_SELECT);
 		const subBtn = $(CONSTANTS.DOM_IDS.DOWNLOAD_SUBTITLES_BTN);
 		const subBadge = $(CONSTANTS.DOM_IDS.SUBTITLES_BADGE);
 		const subChecked = $(CONSTANTS.DOM_IDS.SUB_CHECKED);
@@ -3804,13 +3935,15 @@ class YtDownloaderApp {
 		const manualKeys = Object.keys(subs);
 		const autoKeys = Object.keys(autos);
 		const allKeys = Array.from(new Set([...manualKeys, ...autoKeys]));
+		subFormat.disabled = allKeys.length === 0;
 
 		if (allKeys.length === 0) {
 			const opt = document.createElement("option");
 			opt.value = "";
 			opt.disabled = true;
 			opt.selected = true;
-			opt.textContent = i18n?.__("none") || "No subtitles available";
+			opt.defaultSelected = true;
+			opt.textContent = i18n.__("noSubtitlesAvailable");
 			subSelect.appendChild(opt);
 			subSelect.disabled = true;
 			if (subBtn) subBtn.disabled = true;
@@ -3829,9 +3962,8 @@ class YtDownloaderApp {
 		if (subBtn) subBtn.disabled = false;
 		if (subChecked) subChecked.disabled = false;
 		if (subBadge) {
-			subBadge.textContent = String(
-				manualKeys.length > 0 ? manualKeys.length : allKeys.length,
-			);
+			subBadge.textContent = i18n.__("subtitleLanguageCount")
+				.replace("{count}", allKeys.length.toLocaleString());
 			subBadge.style.display = "inline-block";
 		}
 
@@ -3847,7 +3979,7 @@ class YtDownloaderApp {
 				(autos[key] && autos[key][0]?.name) ||
 				"";
 
-			let label = rawName;
+			let label = rawName.endsWith(` - ${key}`) ? rawName.slice(0, -key.length - 3) : rawName;
 			if (!label) {
 				try {
 					label = displayNames ? displayNames.of(key) : key;
@@ -3899,6 +4031,7 @@ class YtDownloaderApp {
 		} else if (options[0]) {
 			subSelect.value = options[0].key;
 		}
+		subSelect.selectedOptions[0].defaultSelected = true;
 	}
 
 	/**
@@ -4561,6 +4694,7 @@ class YtDownloaderApp {
 				panel.classList.remove("fade-in");
 				panel.classList.add("fade-out");
 				setTimeout(() => {
+					if (!panel.classList.contains("fade-out")) return;
 					panel.style.display = "none";
 					panel.classList.remove("fade-out", "scaleUp", "scale");
 					this._updateEmptyStateUI();
@@ -4735,6 +4869,10 @@ class YtDownloaderApp {
 
 		minTimeDisplay.value = this._formatTime(minValue);
 		maxTimeDisplay.value = this._formatTime(maxValue);
+		$("selectedRangeDuration").value = sliderRange ? this._formatTime(maxValue - minValue) : "";
+		$("resetHomeRange").hidden = minValue === minSliderVal && maxValue === maxSliderVal;
+		minSlider.setAttribute("aria-valuetext", minTimeDisplay.value);
+		maxSlider.setAttribute("aria-valuetext", maxTimeDisplay.value);
 
 		const minPercent =
 			sliderRange > 0 ? ((minValue - minSliderVal) / sliderRange) * 100 : 0;
@@ -4864,8 +5002,11 @@ class YtDownloaderApp {
 	_updateHomePathDisplay() {
 		const displayEl = document.getElementById("homePathDisplay");
 		if (displayEl) {
-			displayEl.textContent =
-				this.state.downloadDir || "Select location...";
+			const path = this.state.downloadDir || i18n.__("selectDownloadLocation");
+			displayEl.textContent = path.split(/[\\/]/).filter(Boolean).pop() || path;
+			displayEl.title = path;
+			const destination = $("downloadDestination").querySelector("span");
+			destination.title = destination.textContent = path;
 		}
 	}
 
@@ -4877,6 +5018,11 @@ class YtDownloaderApp {
 		const hiddenPanel = $(CONSTANTS.DOM_IDS.HIDDEN_PANEL);
 		const hiddenPanelVisible =
 			hiddenPanel && hiddenPanel.style.display !== "none";
+		const toolbar = document.querySelector("#view-home .home-top-bar");
+		const paste = $("pasteUrl");
+		const target = hiddenPanelVisible ? toolbar : $("singleModeSection");
+		if (paste.parentElement !== target) target.append(paste);
+		toolbar.classList.toggle("has-preview", hiddenPanelVisible);
 		const downloadList = $(CONSTANTS.DOM_IDS.DOWNLOAD_LIST);
 		const hasDownloadsInList =
 			downloadList && downloadList.children.length > 0;
@@ -4911,6 +5057,8 @@ class YtDownloaderApp {
 		const isSingle = mode === "single";
 		singleBtn?.classList.toggle("active", isSingle);
 		multipleBtn?.classList.toggle("active", !isSingle);
+		singleBtn.setAttribute("aria-pressed", String(isSingle));
+		multipleBtn.setAttribute("aria-pressed", String(!isSingle));
 		if (singleSec) singleSec.hidden = !isSingle;
 		if (multipleSec) multipleSec.hidden = isSingle;
 		if (pathPicker) pathPicker.style.display = "inline-flex";
@@ -4929,7 +5077,7 @@ class YtDownloaderApp {
 		const autoBtn = document.getElementById("autoDownloadToggleBtn");
 		const presetBar = document.getElementById("quickPresetBar");
 		if (autoBtn) {
-			autoBtn.classList.toggle("active", Boolean(this.state.isAutoMode));
+			autoBtn.setAttribute("aria-checked", String(Boolean(this.state.isAutoMode)));
 		}
 		if (presetBar) {
 			presetBar.hidden = this.state.mode !== "multiple" && !this.state.isAutoMode;

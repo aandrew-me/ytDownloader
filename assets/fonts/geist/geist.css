@@ -1,0 +1,7 @@
+@font-face {
+	font-family: 'Geist';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 900;
+	src: url(./Geist-Variable.woff2) format('woff2');
+}

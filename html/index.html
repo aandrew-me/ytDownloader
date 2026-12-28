@@ -159,29 +159,35 @@
                 <div class="home-top-bar">
                     <div class="home-top-left">
                         <div class="mode-toggle-group">
-                            <button id="modeSingleBtn" class="mode-btn active" type="button" data-translate="singleMode">Single</button>
-                            <button id="modeMultipleBtn" class="mode-btn" type="button" data-translate="multipleMode">Multiple</button>
+                            <button id="modeSingleBtn" aria-pressed="true" class="mode-btn active" type="button" data-translate="singleMode">Single</button>
+                            <button id="modeMultipleBtn" aria-pressed="false" class="mode-btn" type="button" data-translate="multipleMode">Multiple</button>
                         </div>
-                        <button id="autoDownloadToggleBtn" class="auto-mode-btn" type="button" title="Auto download on paste" data-translate-title="autoDownloadOnPaste">
+                        <button id="autoDownloadToggleBtn" role="switch" aria-checked="false" class="auto-mode-btn" type="button" title="Auto download on paste" data-translate-title="autoDownloadOnPaste">
                             <svg class="auto-bolt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                             </svg>
                             <span data-translate="auto">Auto</span>
+							<span class="auto-switch" aria-hidden="true"></span>
                         </button>
                     </div>
 
-                    <div class="path-picker-pill" id="homePathPicker" title="Change download location" data-translate-title="selectDownloadLocation">
+                    <button type="button" class="path-picker-pill" id="homePathPicker" title="Change download location" data-translate-title="selectDownloadLocation">
                         <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                         </svg>
                         <span id="homePathDisplay" class="path-pill-text">Select location...</span>
-                    </div>
+						<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+					</button>
                 </div>
 
                 <!-- Single Mode Container -->
                 <div id="singleModeSection" class="mode-panel mode-panel-vertical">
                     <button id="pasteUrl">
-                        <span id="pasteText" data-translate="pasteText">Click to paste video link from clipboard</span>
+						<svg class="paste-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<rect x="8" y="2" width="8" height="5" rx="1.5"/>
+							<path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12h8M8 16h5"/>
+						</svg>
+                        <span id="pasteText" data-translate="pasteVideoLink">Paste video link</span>
                         <span class="paste-keys">
                             <span class="key" id="pasteCtrlKey">Ctrl</span><span class="key">V</span>
                         </span>
@@ -285,15 +291,36 @@
                 </div>
 
                 <div id="hidden" style="display: none;">
-                    <img src="../assets/images/close.png" alt="close" id="closeHidden">
-                    <div id="btnContainer">
+                    <button id="closeHidden" type="button" data-translate-title="close"><img src="../assets/images/close.png" alt=""></button>
+					<header class="media-preview">
+						<img id="previewImage" alt="" referrerpolicy="no-referrer" hidden>
+						<div class="media-info">
+							<div id="title">
+								<div id="titleEditor" hidden>
+									<textarea id="titleName" rows="1" data-translate-title="title"></textarea>
+									<button type="button" id="applyTitle" data-translate-title="apply">
+										<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 12 5 5L20 6"/></svg>
+									</button>
+									<button type="button" id="cancelTitle" data-translate-title="cancel">
+										<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 5 14 14M19 5 5 19"/></svg>
+									</button>
+								</div>
+								<button type="button" id="editMediaTitle">
+									<span></span>
+									<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg>
+								</button>
+							</div>
+							<div id="previewMeta"></div>
+						</div>
+					</header>
+					<div id="btnContainer">
                         <div id="videoToggle" class="toggleBtnWrapper">
                             <svg class="toggleBtnIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
                                 <rect x="2" y="6" width="14" height="12" rx="2" />
                             </svg>
-                            <button class="toggleBtn" data-translate="video">Video</button>
+                            <button class="toggleBtn" data-translate="videoWithAudio">Video + audio</button>
                         </div>
 
                         <div id="audioToggle" class="toggleBtnWrapper">
@@ -303,93 +330,34 @@
                                 <circle cx="6" cy="18" r="3" />
                                 <circle cx="18" cy="16" r="3" />
                             </svg>
-                            <button class="toggleBtn" data-translate="audio">Audio</button>
+                            <button class="toggleBtn" data-translate="audioOnly">Audio only</button>
                         </div>
                     </div>
-                    <p id="title" data-translate="title">Title </p>
+					<div class="videoAudioContainer">
+						<div id="videoList">
+							<label class="formatSelect" for="videoFormatSelect" data-translate="preferredVideoQuality"></label>
+							<div id="videoFormatSelectContainer"><select id="videoFormatSelect"></select></div>
+							<input type="hidden" name="url" class="url" id="url">
+							<div id="audioForVideo">
+								<label class="formatSelect" for="audioForVideoFormatSelect" data-translate="audioTrack"></label>
+								<div id="audioFormatSelectContainer"><select id="audioForVideoFormatSelect"></select></div>
+							</div>
+							<button type="button" class="options-toggle" id="advancedVideoToggle" aria-controls="advanced" aria-expanded="false">
+								<span data-translate="moreOptions"></span><span class="option-count"></span>
+							</button>
+						</div>
+						<div id="audioList">
+							<div id="audioPresent">
+								<label class="formatSelect" for="audioFormatSelect" data-translate="preferredAudioFormat"></label>
+								<div id="audioOnlyFormatContainer"><select id="audioFormatSelect"></select></div>
+							</div>
+							<button type="button" class="options-toggle" id="advancedAudioToggle" aria-controls="advanced" aria-expanded="false">
+								<span data-translate="moreOptions"></span><span class="option-count"></span>
+							</button>
+						</div>
+					</div>
 
-                    <div class="videoAudioContainer">
-                        <div id="videoList">
-                            <div class="separationBox">
-                                <h2 id="videoHeader" data-translate="video">Video</h2>
-                                <label class="formatSelect" data-translate="selectFormat">Select Format </label>
-                                <div id="videoFormatSelectContainer">
-                                    <select id="videoFormatSelect"></select>
-                                </div>
-
-                                <br>
-                                <input type="hidden" name="url" class="url" id="url">
-                                <hr class="separator">
-
-                                <div id="audioForVideo">
-                                    <h2 id="audioHeader" data-translate="audio">Audio</h2>
-                                    <label class="formatSelect" data-translate="selectAudioFormat">Select Audio Format </label>
-                                    <div id="audioFormatSelectContainer">
-                                        <select id="audioForVideoFormatSelect"></select>
-                                    </div>
-                                    <br>
-                                    <input type="hidden" name="url" class="url">
-                                </div>
-                                <br>
-                            </div>
-                            <br>
-
-                            <div class="flexContainer">
-                                <div class="submitBtn btnWrapper" id="videoDownload">
-                                    <svg class="btnIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
-                                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M12 17V3" />
-                                        <path d="m6 11 6 6 6-6" />
-                                        <path d="M19 21H5" />
-                                    </svg>
-                                    <button class="btn" data-translate="download">Download</button>
-                                </div>
-
-                                <div id="advancedVideoToggle" class="btnWrapper blueBtn">
-                                    <button class="btn" data-translate="moreOptions">More options</button>
-                                    <svg id="arrowLeftVideo" class="btnIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                        stroke-linejoin="round">
-                                        <path d="m15 18-6-6 6-6" />
-                                    </svg>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div id="audioList">
-                            <div id="audioPresent">
-                                <label class="formatSelect" data-translate="selectFormat">Select Format </label>
-                                <div id="audioFormatSelectContainer">
-                                    <select id="audioFormatSelect"></select>
-                                </div>
-                                <br><br>
-                                <input type="hidden" name="url" class="url">
-
-                                <div class="flexContainer">
-                                    <div class="submitBtn btnWrapper" id="audioDownload">
-                                        <svg class="btnIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
-                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M12 17V3" />
-                                            <path d="m6 11 6 6 6-6" />
-                                            <path d="M19 21H5" />
-                                        </svg>
-                                        <button class="btn" data-translate="download">Download</button>
-                                    </div>
-
-                                    <div id="advancedAudioToggle" class="btnWrapper blueBtn">
-                                        <button class="btn" data-translate="moreOptions">More options</button>
-                                        <svg id="arrowLeftAudio" class="btnIcon" xmlns="http://www.w3.org/2000/svg"
-                                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                            stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="m15 18-6-6 6-6" />
-                                        </svg>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="advanced">
+					<div id="advanced">
                         <div class="home-advanced-panel">
                             <!-- Available Chapters -->
                             <div id="chaptersSection" class="home-advanced-card" style="display: none;">
@@ -420,153 +388,170 @@
                                 </div>
                             </div>
 
-                            <!-- Download Particular Time-Range -->
-                            <div class="home-advanced-card">
-                                <div class="home-advanced-header">
-                                    <svg class="home-advanced-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="10"/>
-                                        <polyline points="12 6 12 12 16 14"/>
-                                    </svg>
-                                    <strong id="rangeText" data-translate="downloadTimeRange">Download particular time-range</strong>
-                                </div>
-                                <div class="slider-wrapper">
-                                    <input type="text" id="min-time" class="time-display" value="0:00:00">
-                                    <div class="slider-container">
-                                        <div class="track-background"></div>
-                                        <div id="range-highlight"></div>
-                                        <input type="range" id="min-slider" min="0" max="0" value="0">
-                                        <input type="range" id="max-slider" min="0" max="0" value="0">
-                                    </div>
-                                    <input type="text" id="max-time" class="time-display" value="0:00:00">
-                                </div>
-                            </div>
+						<div class="home-advanced-card" id="homeTimeRange">
+							<div class="home-advanced-header">
+								<svg class="home-advanced-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<circle cx="12" cy="12" r="10"/>
+			<polyline points="12 6 12 12 16 14"/>
+		</svg>
+								<strong id="rangeText" class="home-toggle-title" data-translate="homeTimeRange"></strong>
+								<div class="range-actions">
+									<span hidden id="rangeDurationLabel" data-translate="duration"></span>
+									<output id="selectedRangeDuration" for="min-slider max-slider" aria-labelledby="rangeDurationLabel"></output>
+									<button type="button" class="home-option-button" id="resetHomeRange" data-translate="resetToDefault" hidden></button>
+								</div>
+							</div>
+							<span hidden id="minRangeLabel" data-translate="start"></span>
+							<span hidden id="maxRangeLabel" data-translate="end"></span>
+							<div class="slider-wrapper" dir="ltr">
+								<input type="text" id="min-time" class="time-display" value="00:00" aria-labelledby="rangeText minRangeLabel">
+								<div class="slider-container">
+									<div class="track-background"></div>
+									<div id="range-highlight"></div>
+									<input type="range" id="min-slider" min="0" max="0" value="0" aria-labelledby="rangeText minRangeLabel">
+									<input type="range" id="max-slider" min="0" max="0" value="0" aria-labelledby="rangeText maxRangeLabel">
+								</div>
+								<input type="text" id="max-time" class="time-display" value="00:00" aria-labelledby="rangeText maxRangeLabel">
+							</div>
+						</div>
 
-                            <!-- Subtitles Card -->
-                            <div class="home-advanced-card" id="homeSubtitlesCard">
-                                <div class="home-advanced-header" style="justify-content: space-between;">
-                                    <div class="subtitles-header-left">
-                                        <svg class="home-advanced-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>
-                                            <line x1="7" y1="12" x2="11" y2="12"/>
-                                            <line x1="13" y1="12" x2="17" y2="12"/>
-                                            <line x1="7" y1="15" x2="9" y2="15"/>
-                                            <line x1="11" y1="15" x2="17" y2="15"/>
-                                        </svg>
-                                        <strong id="subHeader" class="home-toggle-title" data-translate="subtitles">Subtitles</strong>
-                                        <span id="subtitlesBadge" class="chapters-badge" style="display: none;">0</span>
-                                    </div>
-                                    <label class="switch" for="subChecked" title="Download subtitles alongside video">
-                                        <input id="subChecked" class="cb" type="checkbox">
-                                        <span class="slider"></span>
-                                    </label>
-                                </div>
-                                <span id="subTxt" class="home-toggle-desc" data-translate="downloadSubtitlesAvailable">Download subtitles if available</span>
-                                <div class="subtitles-controls">
-                                    <select id="subLanguageSelect" class="subtitles-select" disabled>
-                                        <option value="" disabled selected>No subtitles available</option>
-                                    </select>
-                                    <select id="subFormatSelect" class="subtitles-format-select">
-                                        <option value="srt" selected>SRT (.srt)</option>
-                                        <option value="vtt">VTT (.vtt)</option>
-                                        <option value="ass">ASS (.ass)</option>
-                                        <option value="lrc">LRC (.lrc)</option>
-                                    </select>
-                                    <button type="button" id="downloadSubtitlesBtn" class="btn chapters-download-btn" disabled data-translate="download">
-                                        Download
-                                    </button>
-                                </div>
-                            </div>
+						<div class="home-advanced-card" id="homeSubtitlesCard">
+							<div class="home-advanced-header">
+								<svg class="home-advanced-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>
+			<line x1="7" y1="12" x2="11" y2="12"/>
+			<line x1="13" y1="12" x2="17" y2="12"/>
+			<line x1="7" y1="15" x2="9" y2="15"/>
+			<line x1="11" y1="15" x2="17" y2="15"/>
+		</svg>
+								<strong class="home-toggle-title" data-translate="subtitles"></strong>
+								<span id="subtitlesBadge" class="home-option-meta" style="display: none;"></span>
+							</div>
+							<label class="home-toggle-card" for="subChecked">
+								<span data-translate="includeSubtitles"></span>
+								<span class="switch">
+									<input id="subChecked" class="cb" type="checkbox">
+									<span class="slider"></span>
+								</span>
+							</label>
+							<div class="subtitles-controls">
+								<span hidden id="subtitleLanguageLabel" data-translate="subscriptionSubtitleLanguage"></span>
+								<span hidden id="subtitleFormatLabel" data-translate="outputFormat"></span>
+								<select id="subLanguageSelect" class="subtitles-select" aria-labelledby="subtitleLanguageLabel" disabled>
+									<option value="" disabled selected data-translate="noSubtitlesAvailable"></option>
+								</select>
+								<select id="subFormatSelect" class="subtitles-format-select" aria-labelledby="subtitleFormatLabel" disabled>
+									<option value="srt" selected>SRT</option>
+									<option value="vtt">VTT</option>
+									<option value="ass">ASS</option>
+									<option value="lrc">LRC</option>
+								</select>
+								<button type="button" id="downloadSubtitlesBtn" class="home-option-button" disabled data-translate="saveSubtitlesOnly"></button>
+							</div>
+						</div>
 
-                            <!-- Close App Toggle Grid -->
-                            <div class="home-advanced-toggles">
-                                <label class="home-toggle-card" for="quitChecked">
-                                    <div class="home-toggle-info">
-                                        <span id="quitTxt" class="home-toggle-title" data-translate="closeAppOnFinish">Close app when download finishes</span>
-                                    </div>
-                                    <div class="switch">
-                                        <input type="checkbox" id="quitChecked" class="cb">
-                                        <span class="slider"></span>
-                                    </div>
-                                </label>
-                            </div>
+						<div class="home-output-settings">
+							<div class="home-advanced-card" id="homeOutputFormatCard">
+								<div class="home-advanced-header">
+									<svg class="home-advanced-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+				<polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+				<line x1="12" y1="22.08" x2="12" y2="12"/>
+			</svg>
+									<label class="home-toggle-title" for="homeOutputFormatSelect" data-translate="outputFormat"></label>
+								</div>
+								<select id="homeOutputFormatSelect">
+			<option value="auto" data-translate="auto" selected>Auto (Default)</option>
+			<option value="mp4">MP4 (.mp4)</option>
+			<option value="mkv">MKV (.mkv)</option>
+			<option value="webm">WebM (.webm)</option>
+			<option value="mov">MOV (.mov)</option>
+		</select>
+							</div>
+							<label class="home-toggle-card" for="compatibleModeChecked">
+								<span class="home-toggle-info">
+									<span class="home-toggle-title" data-translate="compatibleMode"></span>
+									<span class="home-toggle-desc" id="homeCompatibilityHint" data-translate="homeCompatibilityHint"></span>
+								</span>
+								<span class="switch">
+									<input type="checkbox" id="compatibleModeChecked" class="cb" aria-describedby="homeCompatibilityHint">
+									<span class="slider"></span>
+								</span>
+							</label>
+							<label class="home-toggle-card" for="quitChecked">
+								<span class="home-toggle-title" data-translate="closeAppOnFinish"></span>
+								<span class="switch">
+									<input type="checkbox" id="quitChecked" class="cb">
+									<span class="slider"></span>
+								</span>
+							</label>
+						</div>
 
-                            <!-- Compatible Mode Toggle -->
-                            <div class="home-advanced-toggles">
-                                <label class="home-toggle-card" for="compatibleModeChecked">
-                                    <div class="home-toggle-info">
-                                        <span class="home-toggle-title" data-translate="compatibleMode">Compatible mode (H.264 + AAC)</span>
-                                        <span class="home-toggle-desc" data-translate="compatibleModeDesc">Re-encode to H.264 + AAC for maximum device and app compatibility (WhatsApp, iMessage, etc.). Downloads will take longer.</span>
-                                    </div>
-                                    <div class="switch">
-                                        <input type="checkbox" id="compatibleModeChecked" class="cb">
-                                        <span class="slider"></span>
-                                    </div>
-                                </label>
-                            </div>
-
-                            <!-- Output Format Selection (Video only) -->
-                            <div class="home-advanced-card" id="homeOutputFormatCard">
-                                <div class="home-advanced-header">
-                                    <svg class="home-advanced-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                                        <line x1="12" y1="22.08" x2="12" y2="12"/>
-                                    </svg>
-                                    <span class="home-toggle-title" data-translate="outputFormat">Output Format</span>
-                                </div>
-                                <select id="homeOutputFormatSelect">
-                                    <option value="auto" data-translate="auto" selected>Auto (Default)</option>
-                                    <option value="mp4">MP4 (.mp4)</option>
-                                    <option value="mkv">MKV (.mkv)</option>
-                                    <option value="webm">WebM (.webm)</option>
-                                    <option value="mov">MOV (.mov)</option>
-                                </select>
-                            </div>
-
-                            <!-- Custom yt-dlp arguments -->
-                            <div class="home-advanced-card">
-                                <div class="home-advanced-header">
-                                    <svg class="home-advanced-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline points="4 17 10 11 4 5"/>
-                                        <line x1="12" y1="19" x2="20" y2="19"/>
-                                    </svg>
-                                    <span id="customArgsHeader" class="home-toggle-title" data-translate="customArgsTxt">Custom yt-dlp arguments</span>
-                                </div>
-                                <textarea id="customArgsInputHome" rows="2" placeholder="--sponsorblock-remove all"></textarea>
-                            </div>
+						<details class="home-advanced-card" id="homeCustomOptions">
+							<summary class="home-advanced-header">
+								<svg class="home-advanced-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<polyline points="4 17 10 11 4 5"/>
+			<line x1="12" y1="19" x2="20" y2="19"/>
+		</svg>
+								<span id="customArgsHeader" class="home-toggle-title" data-translate="homeCustomOptions"></span>
+								<span class="home-option-meta" id="homeArgsConfigured" data-translate="homeOptionsConfigured" hidden></span>
+							</summary>
+							<textarea aria-labelledby="customArgsHeader" id="customArgsInputHome" rows="2" placeholder="--sponsorblock-remove all"></textarea>
+						</details>
+						<button type="button" class="home-option-button" id="resetHomeOptions" data-translate="resetToDefault" hidden></button>
                         </div>
                     </div>
 
-                    <div id="audioExtract">
-                        <h2 id="extractHeader" data-translate="extractAudio">Extract Audio</h2>
-                        <div>
-                            <div>
-                                <label class="formatSelect" data-translate="selectFormat">Select Format </label>
-                                <select id="extractSelection" class="select audioSelect">
-                                    <option value="mp3">Mp3</option>
-                                    <option value="m4a">M4a</option>
-                                    <option value="opus">Opus</option>
-                                    <option value="wav">Wav</option>
-                                    <option value="alac">Alac</option>
-                                    <option value="flac">Flac</option>
-                                </select>
-                            </div>
-
-                            <div>
-                                <label class="extractQualitySelect" id="extractQualitySelectTxt" data-translate="selectQuality">Select Quality</label>
-                                <select id="extractQualitySelect" class="select audioSelect">
-                                    <option id="extractQualityNormal" value="5" data-translate="qualityNormal">Normal</option>
-                                    <option id="extractQualityBest" value="0" data-translate="best">Best</option>
-                                    <option id="extractQualityGood" value="2" data-translate="qualityGood">Good</option>
-                                    <option id="extractQualityBad" value="8" data-translate="qualityBad">Bad</option>
-                                    <option id="extractQualityWorst" value="10" data-translate="qualityWorst">Worst</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <br>
-                        <button id="extractBtn" data-translate="extract">Extract</button>
-                    </div>
+					<footer class="download-footer">
+						<div class="download-details">
+							<button type="button" id="downloadDestination" class="path-picker-pill" data-translate-title="selectDownloadLocation">
+								<svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+									<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+								</svg>
+								<span class="path-pill-text"></span>
+							</button>
+							<div id="downloadEstimate" aria-live="polite"></div>
+						</div>
+						<button class="submitBtn btnWrapper" type="button" id="videoDownload">
+							<svg class="btnIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M12 17V3m-6 8 6 6 6-6M19 21H5"/>
+							</svg>
+							<span data-translate="download"></span>
+						</button>
+						<button class="submitBtn btnWrapper" type="button" id="audioDownload">
+							<svg class="btnIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M12 17V3m-6 8 6 6 6-6M19 21H5"/>
+							</svg>
+							<span data-translate="download"></span>
+						</button>
+					</footer>
+					<section id="audioExtract" aria-labelledby="extractHeader">
+						<h2 id="extractHeader" data-translate="extractAudioFromVideo">Extract Audio from Video</h2>
+						<div class="extract-controls">
+							<div class="extract-field">
+								<label for="extractSelection" data-translate="outputFormat">Output Format</label>
+								<select id="extractSelection" class="select">
+									<option value="mp3">MP3</option>
+									<option value="m4a">M4A</option>
+									<option value="opus">Opus</option>
+									<option value="wav">WAV</option>
+									<option value="alac">ALAC</option>
+									<option value="flac">FLAC</option>
+								</select>
+							</div>
+							<div class="extract-field">
+								<label id="extractQualitySelectTxt" for="extractQualitySelect" data-translate="quality">Quality</label>
+								<select id="extractQualitySelect" class="select">
+									<option id="extractQualityNormal" value="5" data-translate="qualityNormal">Normal</option>
+									<option id="extractQualityBest" value="0" data-translate="best">Best</option>
+									<option id="extractQualityGood" value="2" data-translate="qualityGood">Good</option>
+									<option id="extractQualityBad" value="8" data-translate="qualityBad">Bad</option>
+									<option id="extractQualityWorst" value="10" data-translate="qualityWorst">Worst</option>
+								</select>
+							</div>
+							<button id="extractBtn" type="button" data-translate="extract">Extract</button>
+						</div>
+					</section>
                 </div>
 
                 <div id="list"></div>
