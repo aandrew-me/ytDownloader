@@ -1381,7 +1381,7 @@ img {
 	background-color: var(--box-main);
 	border-radius: 15px;
 	width: 92%;
-	max-width: 800px;
+	max-width: 850px;
 	padding-block: clamp(24px, 4vw, 40px);
 	padding-inline: clamp(30px, 4.75vw, 48px);
 	color: var(--text);
@@ -3003,7 +3003,7 @@ button {
 	background: var(--item-bg);
 	border: 1px solid color-mix(in srgb, var(--text) 13%, transparent);
 	border-radius: 16px;
-	padding: 4px clamp(14px, 3vw, 24px);
+	padding: 4px clamp(10px, 2.25vw, 18px);
 	text-align: start;
 }
 
@@ -3057,6 +3057,22 @@ button {
 
 #hidden:has(#audioToggle button[aria-pressed="true"]) label[for="compatibleModeChecked"] {
 	display: none;
+}
+
+.home-output-settings label[for="compatibleModeChecked"] {
+	margin-block-end: 6px;
+}
+
+.home-output-settings label[for="quitChecked"] {
+	position: relative;
+}
+
+#hidden:has(#videoToggle button[aria-pressed="true"]) .home-output-settings label[for="quitChecked"]::before {
+	content: "";
+	position: absolute;
+	inset-block-start: -10px;
+	inset-inline: 0;
+	border-block-start: 1px solid color-mix(in srgb, var(--text) 11%, transparent);
 }
 
 .home-toggle-card {
@@ -3139,6 +3155,8 @@ button {
 }
 
 #homeTimeRange .slider-wrapper {
+	display: flex;
+	align-items: center;
 	gap: 10px;
 }
 

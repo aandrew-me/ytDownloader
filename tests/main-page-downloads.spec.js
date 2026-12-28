@@ -104,6 +104,12 @@ test.describe("Main Page Download Tests", () => {
 		const count = toggle.locator(".option-count");
 		await toggle.click();
 		await expect(page.locator("#selectedRangeDuration")).toHaveText("04:05");
+		const startTime = await page.locator("#min-time").boundingBox();
+		const slider = await page.locator("#min-slider").boundingBox();
+		const endTime = await page.locator("#max-time").boundingBox();
+		expect(startTime.x + startTime.width).toBeLessThan(slider.x);
+		expect(endTime.x).toBeGreaterThan(slider.x + slider.width);
+		expect(endTime.y).toBe(startTime.y);
 		await expect(page.locator("#subLanguageSelect option[value=en]")).toHaveText("English");
 		await expect(page.locator("#subChecked")).not.toBeChecked();
 		await expect(page.locator("#downloadSubtitlesBtn")).toBeEnabled();
