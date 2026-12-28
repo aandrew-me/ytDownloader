@@ -404,6 +404,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		},
 	},
 	existsSync: (p) => fs.existsSync(p),
+	isMissingSync: (p) => {
+		try {
+			fs.lstatSync(p);
+			return false;
+		} catch (error) {
+			return error.code === "ENOENT";
+		}
+	},
 	readFileSync: (p, options) => fs.readFileSync(p, options),
 	writeFileSync: (p, data, options) => fs.writeFileSync(p, data, options),
 	mkdirSync: (p, options) => fs.mkdirSync(p, options),

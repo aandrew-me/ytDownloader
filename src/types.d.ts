@@ -158,6 +158,7 @@ interface ElectronAPI {
     accessSync(path: string, mode?: number): void;
     promises: FsPromises;
     existsSync(path: string): boolean;
+    isMissingSync(path: string): boolean;
     cpSync(src: string, dest: string, options?: any): void;
     copyFileSync(src: string, dest: string, flags?: number): void;
     writeFileSync(path: string, data: any, options?: any): void;

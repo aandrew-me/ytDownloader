@@ -333,8 +333,8 @@ test.describe("Error feedback", () => {
 
 	test("compressor shows selection guidance and explains disk errors inline", async () => {
 		await page.click("#compressorWin");
-		await page.click("#compress-btn");
-		await expect(page.locator("#compressorError")).toContainText("No files selected");
+		await expect(page.locator("#compress-btn")).toBeHidden();
+		await expect(page.locator("#choose-videos")).toBeVisible();
 		await page.evaluate(() => { window.__mockCompressionError = "No space left on device"; });
 		await page.setInputFiles("#fileInput", {
 			name: "test.mp4", mimeType: "video/mp4", buffer: Buffer.from("test"),

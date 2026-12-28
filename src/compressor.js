@@ -1,4 +1,4 @@
-import { getId, formatBytes, getFfmpegPath, getFfprobePath, timeToSeconds } from "./utils.js";
+import { getId, formatTime, formatBytes, getFfmpegPath, getFfprobePath, timeToSeconds } from "./utils.js";
 import { clearError, showError } from "./errors.js";
 
 const {
@@ -7,10 +7,9 @@ const {
 	ipcRenderer,
 	os,
 	si,
-	fs: {existsSync},
+	fs,
+	isMissingSync,
 	crypto,
-	env,
-	__dirname,
 	webUtils,
 } = window.electronAPI;
 
@@ -26,8 +25,6 @@ const dom = {
 	customFolderPath: getId("custom-folder-path"),
 	compressBtn: getId("compress-btn"),
 	cancelBtn: getId("cancel-btn"),
-	compressionStatus: getId("compression-status"),
-	outputFolderInput: getId("output-folder-input"),
 	encoder: getId("encoder"),
 	compressionSpeed: getId("compression-speed"),
 	videoQuality: getId("video-quality"),
@@ -39,7 +36,6 @@ const dom = {
 	customQualityContainer: getId("custom-quality-container"),
 	targetSizeContainer: getId("target-size-container"),
 	targetPercentInput: getId("target-percent-input"),
-	targetPercentContainer: getId("target-percent-container"),
 	advancedToggleBtn: getId("advanced-toggle-btn"),
 	advancedSettingsCollapse: getId("advanced-settings-collapse"),
 };
@@ -107,162 +103,317 @@ export function initCompressorGPU() {
 }
 window.initCompressorGPU = initCompressorGPU;
 
-/** @type {File[]} */
-let files = [];
-let activeProcesses = new Set();
-let currentItemId = "";
-let isCancelled = false;
-
-// File Handling
+const jobs = [];
+const completedOutputPaths = new Map();
+const codecs = new WeakMap();
 const dropZone = document.querySelector(".drop-zone");
+const options = getId("compression-options");
+const choose = getId("choose-videos");
+const clear = getId("clear-files");
+const batch = getId("batch-progress");
+const t = key => window.i18n.__(key);
+let isCompressing = false;
+let isCancelled = false;
+let activeProcess;
+let outputFolder = "";
 
-dropZone.addEventListener("dragover", (e) => {
-	e.preventDefault();
-	dropZone.classList.add("dragover");
-});
-
-dropZone.addEventListener("dragleave", () => {
-	dropZone.classList.remove("dragover");
-});
-
-dropZone.addEventListener("drop", (e) => {
-	e.preventDefault();
-	dropZone.classList.remove("dragover");
-	files = Array.from(e.dataTransfer.files);
-	updateSelectedFiles();
-});
-
-dom.fileInput.addEventListener("change", (e) => {
-	files = Array.from(e.target.files);
-	updateSelectedFiles();
-});
-
-dom.customFolderSelect.addEventListener("click", () => {
-	ipcRenderer.send("get-directory", "");
-});
-
-function updateSelectedFiles() {
-	clearError(getId("compressorError"));
-	if (files.length === 0) {
-		dom.selectedFilesDiv.textContent = i18n.__("noFilesSelected");
-		return;
-	}
-
-	const fileList = document.createDocumentFragment();
+function addFiles(files) {
+	if (isCompressing) return;
 	for (const file of files) {
-		fileList.append(`${file.name} (${formatBytes(file.size)})`, document.createElement("br"));
+		const source = getFilePath(file);
+		if (source && jobs.some(job => job.source === source)) continue;
+		const row = document.createElement("div");
+		row.className = "status-item";
+		row.innerHTML = `
+			<div class="file-thumb" aria-hidden="true">▷</div>
+			<div class="file-info">
+				<strong dir="auto"></strong>
+				<small></small>
+				<div class="file-state" role="status"></div>
+			</div>
+			<div class="file-actions"></div>
+			<div class="file-error"></div>`;
+		const job = {
+			file, source, row, state: "ready",
+			name: row.querySelector("strong"),
+			meta: row.querySelector("small"),
+			status: row.querySelector(".file-state"),
+			actions: row.querySelector(".file-actions"),
+			error: row.querySelector(".file-error"),
+		};
+		job.name.textContent = file.name;
+		job.name.title = source || file.name;
+		job.meta.textContent = formatBytes(file.size);
+		job.error.dataset.suffix = crypto.randomUUID();
+		jobs.push(job);
+		dom.selectedFilesDiv.append(row);
+		thumbnails.observe(row);
 	}
-	dom.selectedFilesDiv.replaceChildren(fileList);
+	refresh();
 }
 
-let isCompressing = false;
-
-// Compression Logic
-dom.compressBtn.addEventListener("click", startCompression);
-dom.cancelBtn.addEventListener("click", cancelCompression);
-
-async function startCompression() {
-	if (isCompressing) return;
-	if (files.length === 0) {
-		showError(getId("compressorError"), "", {fallback: "noFilesSelected"});
-		getId("compressorError").scrollIntoView({block: "nearest"});
-		return;
+// Decode only visible previews and release the media resource after the first frame.
+const thumbnails = new IntersectionObserver(entries => {
+	for (const entry of entries) {
+		if (!entry.isIntersecting) continue;
+		thumbnails.unobserve(entry.target);
+		const job = jobs.find(item => item.row === entry.target);
+		if (job) loadThumbnail(job);
 	}
+});
 
-	isCompressing = true;
-	getId("compressionActivity").hidden = false;
-	isCancelled = false;
-	if (dom.compressBtn) dom.compressBtn.disabled = true;
-	if (dom.fileInput) dom.fileInput.disabled = true;
+function loadThumbnail(job) {
+	const info = [formatBytes(job.file.size)];
+	const renderInfo = () => {
+		job.meta.textContent = [...info, job.codec].filter(Boolean).join(" · ");
+	};
+	if (job.source) {
+		probeCodec(job.file).then(codec => {
+			job.codec = codec.toUpperCase();
+			renderInfo();
+		});
+	}
+	const video = document.createElement("video");
+	const url = URL.createObjectURL(job.file);
+	const release = () => {
+		clearTimeout(timer);
+		job.release = null;
+		video.onloadedmetadata = video.onseeked = video.onerror = null;
+		video.removeAttribute("src");
+		video.load();
+		URL.revokeObjectURL(url);
+	};
+	const timer = setTimeout(release, 10000);
+	job.release = release;
+	video.muted = true;
+	video.onerror = release;
+	video.onloadedmetadata = () => {
+		video.currentTime = Math.min(1, video.duration / 4) || 0;
+	};
+	video.onseeked = () => {
+		const {videoWidth: w, videoHeight: h, duration} = video;
+		if (w && h) {
+			info.push(w + " × " + h);
+			const canvas = document.createElement("canvas");
+			canvas.width = 160;
+			canvas.height = 90;
+			const scale = Math.min(160 / w, 90 / h);
+			canvas.getContext("2d").drawImage(video, (160 - w * scale) / 2, (90 - h * scale) / 2, w * scale, h * scale);
+			job.row.querySelector(".file-thumb").replaceChildren(canvas);
+		}
+		if (Number.isFinite(duration)) info.push(formatTime(Math.ceil(duration)));
+		renderInfo();
+		release();
+	};
+	video.src = url;
+}
 
+function removeJob(job) {
+	thumbnails.unobserve(job.row);
+	job.release?.();
+	job.row.remove();
+	jobs.splice(jobs.indexOf(job), 1);
+}
+
+function action(job, key, handler, label = t(key)) {
+	const button = document.createElement("button");
+	button.dataset.action = key;
+	button.textContent = label;
+	button.title = t(key);
+	button.setAttribute("aria-label", t(key) + " " + job.name.textContent);
+	button.onclick = handler;
+	job.actions.append(button);
+}
+
+function pendingJobs() {
+	return jobs.filter(job => job.state !== "success");
+}
+
+function addOutputActions(job) {
+	action(job, "open", () => window.electronAPI.shell.openPath(job.output));
+	action(job, "showInFolder", () => ipcRenderer.send("show-file", job.output));
+}
+
+function refresh({preserveError = false} = {}) {
+	if (!preserveError) clearError(getId("compressorError"));
+	const count = jobs.length;
+	const pending = pendingJobs();
+	const complete = count && !pending.length;
+	dropZone.classList.toggle("populated", !!count);
+	getId("file-summary").textContent = count
+		? t("fileCount") + " (" + count + ") · " + formatBytes(jobs.reduce((sum, job) => sum + job.file.size, 0))
+		: t("dropVideos");
+	choose.textContent = count ? "+ " + t("addVideos") : t("chooseFiles");
+	choose.disabled = dom.fileInput.disabled = options.disabled = isCompressing;
+	options.hidden = !!complete;
+	document.querySelector(".compress-actions").hidden = !count;
+	dom.cancelBtn.hidden = !isCompressing;
+	clear.hidden = dom.compressBtn.hidden = isCompressing;
+	dom.compressBtn.textContent = complete ? t("compressMore")
+		: pending.every(job => ["cancelled", "error"].includes(job.state)) ? t("retry")
+		: pending.length === 1 ? t("compressVideo") : t("compressFiles") + " (" + pending.length + ")";
+	for (const job of jobs) {
+		job.actions.replaceChildren();
+		if (job.state === "success") {
+			addOutputActions(job);
+		} else if (!isCompressing && ["cancelled", "error"].includes(job.state)) {
+			action(job, "retry", () => startCompression([job]));
+		}
+		if (!isCompressing) action(job, "remove", () => {
+			removeJob(job);
+			refresh();
+		}, "×");
+	}
+	updatePreview();
+}
+
+dropZone.addEventListener("dragover", event => {
+	event.preventDefault();
+	if (!isCompressing) dropZone.classList.add("dragover");
+});
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+dropZone.addEventListener("drop", event => {
+	event.preventDefault();
+	dropZone.classList.remove("dragover");
+	addFiles(event.dataTransfer.files);
+});
+choose.onclick = () => dom.fileInput.click();
+dom.fileInput.onchange = () => {
+	addFiles(dom.fileInput.files);
+	dom.fileInput.value = "";
+};
+clear.onclick = () => {
+	for (const job of [...jobs]) removeJob(job);
+	refresh();
+	choose.focus();
+};
+dom.customFolderSelect.onclick = () => ipcRenderer.send("get-directory", "");
+ipcRenderer.on("directory-path", (_event, paths) => {
+	outputFolder = Array.isArray(paths) ? paths[0] : paths;
+	updatePreview();
+});
+getId("reset-folder").onclick = () => {
+	outputFolder = "";
+	updatePreview();
+	dom.customFolderSelect.focus();
+};
+
+function showSizes(container, before, after, estimated = false) {
+	const sizes = document.createElement("bdi");
+	sizes.dir = "ltr";
+	sizes.textContent = formatBytes(before) + " → " + (estimated ? "~" : "") + formatBytes(Math.round(after));
+	container.append(sizes);
+	if (!before || before === after) return;
+	const percent = Math.abs(100 * (1 - after / before));
+	const change = document.createElement("span");
+	if (after < before) change.className = "size-saving";
+	change.textContent = (percent < 1 ? "<1" : Math.round(percent)) + "% " + t(after < before ? "sizeReduced" : "sizeIncreased");
+	container.append(change);
+}
+
+async function runJob(job, settings) {
+	job.row.className = "status-item processing";
+	job.error.replaceChildren();
+	job.status.innerHTML = '<div class="progressBarCompress" role="progressbar"></div><small></small>';
+	job.status.firstChild.setAttribute("aria-label", job.file.name);
+	job.status.lastChild.textContent = t("processing");
+	job.row.scrollIntoView({block: "nearest"});
 	try {
-		const settings = getEncoderSettings();
-
-		for (const file of files) {
-			// Check if cancellation happened before starting this file
-			if (isCancelled) break;
-
-			const itemId = "f" + crypto.randomUUID().replace(/-/g, "");
-			currentItemId = itemId;
-
-			createProgressItem(file.name, "progress", i18n.__("processing"), itemId);
-			try {
-				const outputPath = generateOutputPath(file, settings);
-				await compressVideo(file, settings, itemId, outputPath);
-
-				if (isCancelled) {
-					break; // Break the loop if cancelled during compression
-				} else {
-					updateProgress("success", "", itemId);
-					const fileSavedElement = document.createElement("b");
-					fileSavedElement.textContent = i18n.__("fileSavedClickToOpen");
-					fileSavedElement.onclick = () => {
-						ipcRenderer.send("show-file", outputPath);
-					};
-					getId(itemId + "_prog")?.appendChild(fileSavedElement);
-				}
-			} catch (error) {
-				if (isCancelled) {
-					break; // Break loop if process was killed by cancel button
-				}
-
-				updateProgress("error", "", itemId);
-				showError(getId(itemId + "_prog"), error, {fallback: "errorCompression"});
-			}
+		job.output = generateOutputPath(job.file, settings);
+		await compressVideo(job.file, settings, job.status, job.output);
+		if (!isCancelled) {
+			const {size} = await fs.promises.stat(job.output);
+			completedOutputPaths.set(pathKey(job.output), job.output);
+			job.state = "success";
+			job.name.textContent = path.basename(job.output);
+			job.name.title = job.output;
+			job.meta.hidden = true;
+			const saved = document.createElement("span");
+			saved.textContent = "✓ " + t("fileSaved");
+			job.status.replaceChildren(saved);
+			showSizes(job.status, job.file.size, size);
+			addOutputActions(job);
+		}
+	} catch (error) {
+		if (!isCancelled) {
+			job.state = "error";
+			job.status.replaceChildren();
+			showError(job.error, error, {fallback: "errorCompression"});
 		}
 	} finally {
-		// Reset states when queue finishes or is broken
-		currentItemId = "";
-		isCancelled = false;
-		isCompressing = false;
-		getId("compressionActivity").hidden = true;
-		if (dom.compressBtn) dom.compressBtn.disabled = false;
-		if (dom.fileInput) dom.fileInput.disabled = false;
+		activeProcess = null;
+		if (isCancelled && job.state !== "success") {
+			job.state = "cancelled";
+			job.status.textContent = t("compressionCancelled");
+		}
+		job.row.className = "status-item " + job.state;
 	}
 }
 
-function cancelCompression() {
-	isCancelled = true;
-
-	activeProcesses.forEach((child) => {
-		try {
-			if (child.stdin && child.stdin.writable) {
-				child.stdin.write("q");
-			} else {
-				child.kill("SIGTERM");
-			}
-		} catch {
-			child.kill("SIGTERM");
-		}
-	});
-	activeProcesses.clear();
-
-	updateProgress("error", "Cancelled", currentItemId);
+function pathKey(value) {
+	const resolved = path.resolve(value);
+	return ["win32", "darwin"].includes(os.platform()) ? resolved.toLowerCase() : resolved;
 }
+
+async function startCompression(queue) {
+	if (isCompressing || !queue.length) return;
+	if (activeInput && !activeInput.reportValidity()) return;
+	const settings = getEncoderSettings();
+	// FFmpeg uses -y. Never let a batch replace another source or completed result.
+	const reserved = new Set(jobs.map(job => pathKey(job.source)));
+	for (const job of queue) {
+		const key = pathKey(generateOutputPath(job.file, settings));
+		const completed = completedOutputPaths.get(key);
+		if (completed && isMissingSync(completed)) completedOutputPaths.delete(key);
+		if (reserved.has(key) || completedOutputPaths.has(key)) {
+			showError(getId("compressorError"), "", {fallback: "outputConflict"});
+			return;
+		}
+		reserved.add(key);
+	}
+	isCompressing = true;
+	isCancelled = false;
+	dom.cancelBtn.disabled = false;
+	getId("compressionActivity").hidden = false;
+	refresh();
+	try {
+		for (const [index, job] of queue.entries()) {
+			batch.textContent = t("processing") + " " + (index + 1) + " / " + queue.length;
+			await runJob(job, settings);
+			if (isCancelled) break;
+		}
+	} finally {
+		isCompressing = false;
+		getId("compressionActivity").hidden = true;
+		batch.textContent = "";
+		refresh();
+	}
+}
+
+dom.compressBtn.onclick = () => {
+	const queue = pendingJobs();
+	if (queue.length) startCompression(queue);
+	else dom.fileInput.click();
+};
+dom.cancelBtn.onclick = () => {
+	isCancelled = true;
+	dom.cancelBtn.disabled = true;
+	activeProcess?.kill();
+};
 
 /**
  * @param {File} file
- * @param {{ extension: string; outputPath: string; outputSuffix: string }} settings
+ * @param {{ extension: string; audioFormat: string; outputPath: string; outputSuffix: string }} settings
  */
 function generateOutputPath(file, settings) {
 	const outputExtension = settings.extension;
-	const inputPath = getFilePath(file);
+	const inputPath = getFilePath(file) || file.name;
 	const parsedFile = path.parse(inputPath);
 	const outputDir = settings.outputPath || parsedFile.dir;
 	const suffix = settings.outputSuffix ?? "_compressed";
-	let ext = "";
-	if (settings.extension === "no-video") {
-		if (settings.audioFormat === "mp3") {
-			ext = ".mp3";
-		} else if (settings.audioFormat === "aac") {
-			ext = ".aac";
-		} else {
-			ext = ".aac";
-		}
-	} else {
-		ext =
-		    outputExtension === "unchanged" ? parsedFile.ext : `.${outputExtension}`;
-	}
+	const ext = outputExtension === "no-video"
+		? (settings.audioFormat === "mp3" ? ".mp3" : ".aac")
+		: outputExtension === "unchanged" ? parsedFile.ext : "." + outputExtension;
 
 	let outputPath = path.join(
 		outputDir,
@@ -270,14 +421,7 @@ function generateOutputPath(file, settings) {
 	);
 
 	// Guard against overwriting source file if output path equals input file
-	const isCaseInsensitive = os.platform() === "win32" || os.platform() === "darwin";
-	const resolvedOutput = path.resolve(outputPath);
-	const resolvedInput = path.resolve(inputPath);
-	const isSamePath = isCaseInsensitive
-		? resolvedOutput.toLowerCase() === resolvedInput.toLowerCase()
-		: resolvedOutput === resolvedInput;
-
-	if (isSamePath) {
+	if (pathKey(outputPath) === pathKey(inputPath)) {
 		outputPath = path.join(
 			outputDir,
 			`${parsedFile.name}_compressed${ext}`,
@@ -290,12 +434,12 @@ function generateOutputPath(file, settings) {
 /**
  * @param {File} file
  * @param {{ encoder: any; speed: any; videoQuality: any; audioQuality?: any; audioFormat: string, extension: string }} settings
- * @param {string} itemId
+ * @param {HTMLElement} status
  * @param {string} outputPath
  */
-async function compressVideo(file, settings, itemId, outputPath) {
+async function compressVideo(file, settings, status, outputPath) {
 	const args = await buildFFmpegArgs(file, settings, outputPath);
-	console.log("Command: " + args.join(" "));
+	if (isCancelled) return;
 
 	return new Promise((resolve, reject) => {
 		const isTestMode = Boolean(window.electronAPI && window.electronAPI.isTest);
@@ -304,10 +448,7 @@ async function compressVideo(file, settings, itemId, outputPath) {
 		const ffmpegPath = getFfmpegPath();
 		const child = spawnFn(ffmpegPath, args);
 
-		activeProcesses.add(child);
-		child.on("exit", () => {
-			activeProcesses.delete(child);
-		});
+		activeProcess = child;
 
 		let video_info = {duration: ""};
 		let stderrOutput = "";
@@ -335,30 +476,15 @@ async function compressVideo(file, settings, itemId, outputPath) {
 					: null;
 
 			if (currentSeconds !== null && totalSeconds > 0 && !isCancelled) {
-				const progress = Math.min(
-					100,
-					Math.round((currentSeconds / totalSeconds) * 100),
-				);
-
-				const progElem = getId(itemId + "_prog");
-
-				if (progElem) {
-					let progressBar = progElem.querySelector(
-						".progressBarCompress",
-					);
-
-					if (!progressBar) {
-						progElem.innerHTML = `
-							<progress
-								class="progressBarCompress"
-								min="0"
-								max="100"
-								value="${progress}">
-							</progress>`;
-					} else {
-						progressBar.value = progress;
-					}
-				}
+				const fraction = Math.min(1, currentSeconds / totalSeconds);
+				const progress = Math.round(fraction * 100);
+				const bar = status.firstChild;
+				bar.style.setProperty("--progress", fraction);
+				bar.setAttribute("aria-valuenow", progress);
+				const speed = Number(dataStr.match(/speed=\s*([\d.]+)x/)?.[1]);
+				status.lastChild.textContent = progress + "%" + (speed > 0
+					? " · " + Number(speed.toFixed(2)) + "× · " + t("remainingTime") + " " + formatTime(Math.max(0, totalSeconds - currentSeconds) / speed)
+					: "");
 			}
 		});
 
@@ -414,7 +540,7 @@ async function buildFFmpegArgs(file, settings, outputPath) {
 
 	if (resolvedSettings.encoder === "auto") {
 		try {
-			const codec = await getVideoCodec(inputPath);
+			const codec = await probeCodec(file);
 
 			if (["hevc", "h265", "av1", "av01", "vp9"].includes(codec)) {
 				resolvedSettings.encoder = "x265";
@@ -430,7 +556,7 @@ async function buildFFmpegArgs(file, settings, outputPath) {
 		}
 	}
 
-	const args = ["-hide_banner", "-y", "-stats", "-i", inputPath];
+	const args = ["-hide_banner", "-y", "-stats", "-stats_period", "0.2", "-i", inputPath];
 
 	let useBitrate = false;
 	let videoBitrate = 0;
@@ -882,14 +1008,13 @@ async function buildFFmpegArgs(file, settings, outputPath) {
  * @returns {{ encoder: string; speed: string; videoQuality: string; audioQuality?: string; audioFormat: string, extension: string, outputPath:string, outputSuffix: string }} settings
  */
 function getEncoderSettings() {
-	const useSameFolder = dom.outputFolderInput ? dom.outputFolderInput.checked : true;
 	return {
 		encoder: dom.encoder.value,
 		speed: dom.compressionSpeed.value,
 		videoQuality: dom.videoQuality.value,
 		audioFormat: dom.audioFormat.value,
 		extension: dom.fileExtension.value,
-		outputPath: useSameFolder ? "" : (dom.customFolderPath?.textContent?.trim() || ""),
+		outputPath: outputFolder,
 		outputSuffix: dom.outputSuffix ? dom.outputSuffix.value : "_compressed",
 		targetSize: dom.targetSizeInput ? dom.targetSizeInput.value : "25",
 		targetPercent: dom.targetPercentInput
@@ -905,70 +1030,6 @@ function getNvencPreset(speed) {
 	const presets = {fast: "p3", medium: "p4", slow: "p5"};
 	return presets[speed] || "p4";
 }
-
-/**
- * @param {string} status
- * @param {string} data
- * @param {string} itemId
- */
-function updateProgress(status, data, itemId) {
-	if (status === "success" || status === "error") {
-		const item = getId(itemId);
-		if (item) {
-			item.classList.remove("progress");
-			item.classList.add(status);
-		}
-	}
-
-	if (itemId) {
-		const progItem = getId(itemId + "_prog");
-		if (progItem) progItem.textContent = data;
-	}
-}
-
-/**
- * @param {string} filename
- * @param {string} status
- * @param {string} data
- * @param {string} itemId
- */
-function createProgressItem(filename, status, data, itemId) {
-	const newStatus = document.createElement("div");
-	newStatus.id = itemId;
-	newStatus.className = `status-item ${status}`;
-	const visibleFilename = filename.substring(0, 45);
-	const filenameDiv = document.createElement("div");
-	filenameDiv.className = "filename";
-	filenameDiv.textContent = visibleFilename;
-
-	const progDiv = document.createElement("div");
-	progDiv.id = `${itemId}_prog`;
-	progDiv.className = "itemProgressInfo";
-	progDiv.textContent = data;
-
-	newStatus.append(filenameDiv, progDiv);
-	dom.compressionStatus.append(newStatus);
-	dom.compressionStatus.scrollIntoView({behavior: "smooth", block: "end"});
-}
-
-
-dom.outputFolderInput.addEventListener("change", (e) => {
-	const checked = e.target.checked;
-	if (!checked) {
-		dom.customFolderSelect.style.display = "block";
-	} else {
-		dom.customFolderSelect.style.display = "none";
-		dom.customFolderPath.textContent = "";
-		dom.customFolderPath.style.display = "none";
-	}
-});
-
-ipcRenderer.on("directory-path", (_event, msg) => {
-	dom.customFolderPath.textContent = msg;
-	dom.customFolderPath.style.display = "inline";
-});
-
-// Target Size / CRF Mode helper functions
 
 function getVideoDuration(filePath) {
 	const ffprobe = getFfprobePath();
@@ -1014,6 +1075,13 @@ function getVideoDuration(filePath) {
 	});
 }
 
+function probeCodec(file) {
+	if (!codecs.has(file)) {
+		codecs.set(file, getVideoCodec(getFilePath(file)).catch(() => ""));
+	}
+	return codecs.get(file);
+}
+
 function getVideoCodec(filePath) {
 	const ffprobe = getFfprobePath();
 	return new Promise((resolve) => {
@@ -1034,7 +1102,7 @@ function getVideoCodec(filePath) {
 		let output = "";
 		const timeout = setTimeout(() => {
 			child.kill();
-			resolve("h264"); // Fallback if probe times out
+			resolve("");
 		}, 5000);
 
 		child.stdout.on("data", (data) => {
@@ -1045,93 +1113,107 @@ function getVideoCodec(filePath) {
 			if (code === 0) {
 				resolve(output.trim().toLowerCase());
 			} else {
-				resolve("h264");
+				resolve("");
 			}
 		});
 		child.on("error", () => {
 			clearTimeout(timeout);
-			resolve("h264");
+			resolve("");
 		});
 	});
 }
 
-function updateCRFDisplay(crf) {
-	const valElem = getId("crf-val");
-	if (valElem) valElem.textContent = crf;
+const crf = getId("crf-val");
+const unit = getId("target-unit");
+const presets = document.querySelector(".quality-presets");
+const modes = document.querySelector(".compression-modes");
+let mode = "quality";
+let preset = "balanced";
+let activeInput;
 
-	let descKey = "qualityBalancedDesc";
-	if (crf <= 20) {
-		descKey = "qualityHighDesc";
-	} else if (crf <= 25) {
-		descKey = "qualityBalancedDesc";
-	} else if (crf <= 28) {
-		descKey = "qualitySmallFileDesc";
-	} else {
-		descKey = "qualityCustomDesc";
+function updatePreview() {
+	const settings = getEncoderSettings();
+	const pending = pendingJobs();
+	const first = pending[0];
+	dom.customFolderPath.textContent = outputFolder || t("outputInSameFolder");
+	dom.customFolderSelect.title = outputFolder || t("changeFolder");
+	getId("reset-folder").hidden = !outputFolder;
+	getId("encoder-summary").textContent = [dom.fileExtension, dom.encoder, dom.compressionSpeed]
+		.map(select => select.selectedOptions[0].textContent).join(" · ");
+	getId("output-preview").textContent = first
+		? path.basename(generateOutputPath(first.file, settings)) + (pending.length > 1 ? " +" + (pending.length - 1) : "")
+		: "";
+	getId("target-label").textContent = t(unit.value === "target-percent" ? "percentOriginal" : "sizePerFile");
+	const preview = getId("target-preview");
+	preview.textContent = "";
+	if (mode === "target-size" && first && activeInput.validity.valid) {
+		const before = pending.reduce((total, job) => total + job.file.size, 0);
+		const after = unit.value === "target-size"
+			? activeInput.valueAsNumber * 1024 * 1024 * pending.length
+			: before * activeInput.valueAsNumber / 100;
+		if (pending.length > 1) preview.append(t("totalSize"));
+		showSizes(preview, before, after, true);
 	}
+}
 
-	const descElem = getId("crf-desc");
-	if (descElem) {
-		descElem.textContent = window.i18n ? window.i18n.__(descKey) : descKey;
+function updateMode() {
+	for (const button of modes.children) button.setAttribute("aria-pressed", button.dataset.quality === mode);
+	for (const button of presets.children) button.setAttribute("aria-pressed", button.dataset.quality === preset);
+	presets.hidden = mode !== "quality";
+	dom.customQualityContainer.hidden = mode !== "custom";
+	dom.targetSizeContainer.hidden = mode !== "target-size";
+	const percent = unit.value === "target-percent";
+	dom.targetSizeInput.hidden = percent;
+	dom.targetPercentInput.hidden = !percent;
+	const target = percent ? dom.targetPercentInput : dom.targetSizeInput;
+	getId("target-label").htmlFor = target.id;
+	activeInput = mode === "quality" ? null : mode === "custom" ? crf : target;
+	dom.videoQuality.value = mode === "quality" ? preset : mode === "custom" ? crf.value : unit.value;
+	const {valueAsNumber, min, max} = dom.qualitySlider;
+	dom.qualitySlider.style.setProperty("--fill", (valueAsNumber - min) / (max - min) * 100 + "%");
+	updatePreview();
+}
+
+const modePanels = {quality: presets, "target-size": dom.targetSizeContainer, custom: dom.customQualityContainer};
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let modeAnimation;
+for (const button of modes.children) button.onclick = () => {
+	if (mode === button.dataset.quality) return;
+	const previousHeight = modePanels[mode].offsetHeight;
+	modeAnimation?.cancel();
+	mode = button.dataset.quality;
+	updateMode();
+	if (reducedMotion.matches) return;
+	const panel = modePanels[mode];
+	modeAnimation = panel.animate({
+		boxSizing: ["border-box", "border-box"],
+		height: [previousHeight + "px", panel.offsetHeight + "px"],
+		overflow: ["clip", "clip"],
+		opacity: [0.35, 1],
+	}, {duration: 180, easing: "cubic-bezier(.2, .8, .2, 1)"});
+};
+for (const button of presets.children) button.onclick = () => {
+	preset = button.dataset.quality;
+	updateMode();
+};
+options.oninput = event => {
+	if (event.target === dom.qualitySlider) crf.value = dom.qualitySlider.value;
+	if (event.target === crf && crf.validity.valid) dom.qualitySlider.value = crf.value;
+	clearError(getId("compressorError"));
+	updateMode();
+};
+dom.advancedToggleBtn.onclick = () => {
+	const panel = dom.advancedSettingsCollapse;
+	panel.hidden = !panel.hidden;
+	panel.inert = panel.hidden;
+	dom.advancedToggleBtn.setAttribute("aria-expanded", !panel.hidden);
+};
+getId("reset-encoding").onclick = () => {
+	for (const select of dom.advancedSettingsCollapse.querySelectorAll("select")) {
+		select.value = Array.from(select.options).find(option => option.defaultSelected)?.value ?? select.options[0].value;
 	}
-}
-
-// Listeners for Video Quality Presets & Accordion
-document.querySelectorAll(".preset-btn").forEach((btn) => {
-	btn.addEventListener("click", () => {
-		document
-			.querySelectorAll(".preset-btn")
-			.forEach((b) => b.classList.remove("active"));
-		btn.classList.add("active");
-
-		const quality = btn.getAttribute("data-quality");
-
-		if (quality === "custom") {
-			dom.customQualityContainer.style.display = "block";
-			dom.targetSizeContainer.style.display = "none";
-			dom.targetPercentContainer.style.display = "none";
-			const sliderVal = parseInt(dom.qualitySlider.value, 10);
-			const crf = 69 - sliderVal;
-			dom.videoQuality.value = crf.toString();
-			updateCRFDisplay(crf);
-		} else if (quality === "target-size") {
-			dom.customQualityContainer.style.display = "none";
-			dom.targetSizeContainer.style.display = "block";
-			dom.targetPercentContainer.style.display = "none";
-			dom.videoQuality.value = "target-size";
-		} else if (quality === "target-percent") {
-			dom.customQualityContainer.style.display = "none";
-			dom.targetSizeContainer.style.display = "none";
-			dom.targetPercentContainer.style.display = "block";
-			dom.videoQuality.value = "target-percent";
-		} else {
-			dom.customQualityContainer.style.display = "none";
-			dom.targetSizeContainer.style.display = "none";
-			dom.targetPercentContainer.style.display = "none";
-			dom.videoQuality.value = quality;
-		}
-	});
-});
-
-if (dom.qualitySlider) {
-	dom.qualitySlider.addEventListener("input", (e) => {
-		const val = parseInt(e.target.value, 10);
-		const crf = 69 - val;
-		dom.videoQuality.value = crf.toString();
-		updateCRFDisplay(crf);
-	});
-}
-
-if (dom.advancedToggleBtn) {
-	dom.advancedToggleBtn.addEventListener("click", () => {
-		const isCollapsed =
-			dom.advancedSettingsCollapse.classList.contains("collapsed");
-		if (isCollapsed) {
-			dom.advancedSettingsCollapse.classList.remove("collapsed");
-			dom.advancedToggleBtn.classList.add("expanded");
-		} else {
-			dom.advancedSettingsCollapse.classList.add("collapsed");
-			dom.advancedToggleBtn.classList.remove("expanded");
-		}
-	});
-}
+	updatePreview();
+};
+document.addEventListener("translations-loaded", () => refresh({preserveError: true}));
+updateMode();
+refresh();
