@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Check the spelling of “{query}” or try a different keyword.",
 	"clearSettingsSearch": "Clear search",
 	"interfaceSettings": "Interface",
+	"hardwareAcceleration": "Hardware acceleration",
+	"hardwareAccelerationHint": "Turning this off can reduce RAM usage, but the app and built-in browser may feel less smooth. Restart the app to apply changes.",
 	"appBehavior": "App behavior",
 	"changeFolder": "Change folder…",
 	"mediaDefaults": "Media defaults",

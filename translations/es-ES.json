@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Comprueba cómo se escribe «{query}» o prueba con otra palabra.",
 	"clearSettingsSearch": "Borrar búsqueda",
 	"interfaceSettings": "Interfaz",
+	"hardwareAcceleration": "Aceleración por hardware",
+	"hardwareAccelerationHint": "Desactivar esta opción puede reducir el uso de RAM, pero la aplicación y el navegador integrado podrían funcionar con menos fluidez. Reinicia la aplicación para aplicar los cambios.",
 	"appBehavior": "Comportamiento",
 	"changeFolder": "Cambiar carpeta…",
 	"mediaDefaults": "Valores multimedia predeterminados",

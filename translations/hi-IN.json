@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "“{query}” की वर्तनी जाँचें या कोई दूसरा शब्द आज़माएँ।",
 	"clearSettingsSearch": "खोज साफ़ करें",
 	"interfaceSettings": "इंटरफ़ेस",
+	"hardwareAcceleration": "हार्डवेयर एक्सेलेरेशन",
+	"hardwareAccelerationHint": "इसे बंद करने से RAM का इस्तेमाल कम हो सकता है, लेकिन ऐप और अंतर्निहित ब्राउज़र पहले जितनी सहजता से नहीं चल पाएँगे। बदलाव लागू करने के लिए ऐप फिर से शुरू करें।",
 	"appBehavior": "ऐप का व्यवहार",
 	"changeFolder": "फ़ोल्डर बदलें…",
 	"mediaDefaults": "मीडिया डिफ़ॉल्ट",

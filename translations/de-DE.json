@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Prüfe die Schreibweise von „{query}“ oder versuche einen anderen Suchbegriff.",
 	"clearSettingsSearch": "Suche löschen",
 	"interfaceSettings": "Oberfläche",
+	"hardwareAcceleration": "Hardwarebeschleunigung",
+	"hardwareAccelerationHint": "Das Deaktivieren kann den RAM-Verbrauch senken. Die App und der integrierte Browser laufen dann möglicherweise weniger flüssig. Starte die App neu, um die Änderungen zu übernehmen.",
 	"appBehavior": "App-Verhalten",
 	"changeFolder": "Ordner ändern…",
 	"mediaDefaults": "Medienvorgaben",

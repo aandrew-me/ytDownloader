@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "املای «{query}» را بررسی کنید یا واژه دیگری را امتحان کنید.",
 	"clearSettingsSearch": "پاک کردن جستجو",
 	"interfaceSettings": "رابط کاربری",
+	"hardwareAcceleration": "شتاب‌دهی سخت‌افزاری",
+	"hardwareAccelerationHint": "خاموش کردن این گزینه می‌تواند مصرف رم را کاهش دهد، اما ممکن است برنامه و مرورگر داخلی به روانی قبل کار نکنند. برای اعمال تغییرات برنامه را دوباره راه‌اندازی کنید.",
 	"appBehavior": "رفتار برنامه",
 	"changeFolder": "تغییر پوشه…",
 	"mediaDefaults": "پیش‌فرض‌های رسانه",

@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "تحقق من كتابة «{query}» أو جرّب كلمة أخرى.",
 	"clearSettingsSearch": "مسح البحث",
 	"interfaceSettings": "الواجهة",
+	"hardwareAcceleration": "تسريع الأجهزة",
+	"hardwareAccelerationHint": "قد يؤدي إيقاف هذا الخيار إلى تقليل استهلاك الذاكرة، لكن التطبيق والمتصفح المدمج قد يصبحان أقل سلاسة. أعد تشغيل التطبيق لتطبيق التغييرات.",
 	"appBehavior": "سلوك التطبيق",
 	"changeFolder": "تغيير المجلد…",
 	"mediaDefaults": "إعدادات الوسائط الافتراضية",

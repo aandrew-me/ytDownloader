@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Ellenőrizze a „{query}” helyesírását, vagy próbáljon másik kulcsszót.",
 	"clearSettingsSearch": "Keresés törlése",
 	"interfaceSettings": "Felület",
+	"hardwareAcceleration": "Hardveres gyorsítás",
+	"hardwareAccelerationHint": "Kikapcsolva csökkenhet a memóriahasználat, de az alkalmazás és a beépített böngésző kevésbé gördülékenyen működhet. A módosítások az alkalmazás újraindítása után lépnek életbe.",
 	"appBehavior": "Alkalmazás működése",
 	"changeFolder": "Mappa módosítása…",
 	"mediaDefaults": "Média alapbeállításai",

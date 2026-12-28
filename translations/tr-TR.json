@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "“{query}” ifadesinin yazımını kontrol edin veya başka bir sözcük deneyin.",
 	"clearSettingsSearch": "Aramayı temizle",
 	"interfaceSettings": "Arayüz",
+	"hardwareAcceleration": "Donanım hızlandırma",
+	"hardwareAccelerationHint": "Bu seçeneği kapatmak RAM kullanımını azaltabilir, ancak uygulama ve dahili tarayıcı daha az akıcı çalışabilir. Değişiklikleri uygulamak için uygulamayı yeniden başlatın.",
 	"appBehavior": "Uygulama davranışı",
 	"changeFolder": "Klasörü değiştir…",
 	"mediaDefaults": "Medya varsayılanları",

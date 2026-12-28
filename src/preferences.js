@@ -1024,6 +1024,22 @@ function initPreferences() {
 		});
 	}
 
+	const acceleration = getId("hardwareAcceleration");
+	async function syncAcceleration(enabled) {
+		acceleration.disabled = true;
+		try {
+			acceleration.checked = await ipcRenderer.invoke("hardware-acceleration", enabled);
+		} catch (error) {
+			console.error(error);
+			if (enabled !== undefined) acceleration.checked = !enabled;
+			showPopup(window.i18n.__("tryAgain"), true);
+		} finally {
+			acceleration.disabled = false;
+		}
+	}
+	syncAcceleration();
+	acceleration.addEventListener("change", () => syncAcceleration(acceleration.checked));
+
 	bindCheckboxToStorage(
 		"closeToTray",
 		"closeToTray",

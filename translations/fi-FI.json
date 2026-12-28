@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Tarkista hakusanan ”{query}” kirjoitusasu tai kokeile toista hakusanaa.",
 	"clearSettingsSearch": "Tyhjennä haku",
 	"interfaceSettings": "Käyttöliittymä",
+	"hardwareAcceleration": "Laitteistokiihdytys",
+	"hardwareAccelerationHint": "Tämän poistaminen käytöstä voi vähentää muistin käyttöä, mutta sovellus ja sisäinen selain voivat toimia vähemmän sulavasti. Ota muutokset käyttöön käynnistämällä sovellus uudelleen.",
 	"appBehavior": "Sovelluksen toiminta",
 	"changeFolder": "Vaihda kansio…",
 	"mediaDefaults": "Median oletukset",
