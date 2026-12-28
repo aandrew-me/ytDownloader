@@ -1,3 +1,4 @@
+import {initBrowser, browserRunner, importsReady} from "./browser.js";
 import {initSearch} from "./search.js";
 import { thumbnailArgs, startMediaDownload } from "./thumbnail.js";
 import {
@@ -45,7 +46,6 @@ const {
 	unlinkSync,
 	readFileSync,
 	readdirSync,
-	statSync,
 	realpathSync,
 	execSync,
 	spawn,
@@ -163,7 +163,6 @@ const CONSTANTS = {
 		SHOW_MORE_FORMATS: "showMoreFormats",
 		EMBED_THUMBNAIL: "embedThumbnail",
 		COOKIE_SOURCE: "cookieSource",
-		NETSCAPE_COOKIES: "netscapeCookies",
 		BROWSER_COOKIES: "browser",
 		PROXY_MODE: "proxyMode",
 		PROXY: "proxy",
@@ -224,8 +223,6 @@ class YtDownloaderApp {
 				proxyMode: "system",
 				proxy: "",
 				cookieSource: "none",
-				cookiesPath: "",
-				netscapeCookies: "",
 				browserForCookies: "",
 				customYtDlpArgs: "",
 				videoOutputTemplate: "%(title)s.%(ext)s",
@@ -255,6 +252,7 @@ class YtDownloaderApp {
 	 */
 	async initialize() {
 		await Promise.all([window.i18nReady, this._setupDirectories()]);
+		if (await importsReady) showPopup(window.i18n.__("cookieStorageError"), true);
 		this._configureTray();
 		this._configureGlobalHotkey();
 		this._setupAutoUpdaterListeners();
@@ -1230,27 +1228,6 @@ class YtDownloaderApp {
 			(localStorage.getItem(CONSTANTS.LOCAL_STORAGE_KEYS.BROWSER_COOKIES)
 				? "browser"
 				: "none");
-		prefs.netscapeCookies =
-			localStorage.getItem(
-				CONSTANTS.LOCAL_STORAGE_KEYS.NETSCAPE_COOKIES,
-			) || "";
-		try {
-			prefs.cookiesPath = await ipcRenderer.invoke("get-cookies-path");
-			if (
-				prefs.cookieSource === "file" &&
-				prefs.cookiesPath &&
-				prefs.netscapeCookies &&
-				prefs.netscapeCookies.trim()
-			) {
-				writeFileSync(prefs.cookiesPath, prefs.netscapeCookies, {
-					encoding: "utf8",
-					mode: 0o600,
-				});
-			}
-		} catch (e) {
-			console.error("Error setting up cookies path:", e);
-		}
-
 		prefs.browserForCookies =
 			localStorage.getItem(
 				CONSTANTS.LOCAL_STORAGE_KEYS.BROWSER_COOKIES,
@@ -1305,17 +1282,9 @@ class YtDownloaderApp {
 	 * Returns yt-dlp cookie arguments based on user preference.
 	 * @returns {string[]}
 	 */
-	_getCookieArgs() {
-		const {cookieSource, browserForCookies, cookiesPath} =
-			this.state.preferences;
-		if (
-			cookieSource === "file" &&
-			cookiesPath &&
-			existsSync(cookiesPath) &&
-			statSync(cookiesPath).size > 0
-		) {
-			return ["--cookies", cookiesPath];
-		}
+	_getCookieArgs(source) {
+		if (source) return [];
+		const {cookieSource, browserForCookies} = this.state.preferences;
 		if (cookieSource === "browser" && browserForCookies) {
 			return ["--cookies-from-browser", browserForCookies];
 		}
@@ -1424,6 +1393,18 @@ class YtDownloaderApp {
 			?.addEventListener("change", (e) => {
 				this.state.batchPreset.format = e.target.value;
 			});
+
+		initBrowser((url, source) => {
+			const playlist = window.playlistDownloader;
+			if (this.state.isFetchingInfo || this.state.isBatchRunning ||
+				$(CONSTANTS.DOM_IDS.PASTE_URL_BTN)?.disabled ||
+				(this.isPlaylistUrl(url) && (playlist.state.isDownloading ||
+					playlist.selectiveState.isFetching || playlist.selectiveState.isDownloading))) return false;
+			window.switchView("view-home");
+			if (this.state.mode !== "single") this._switchHomeMode("single");
+			this.getInfo(url, false, source);
+			return true;
+		});
 
 		initSearch((query, start, end) => this.searchYoutube(query, start, end), (url) => {
 			window.switchView("view-home");
@@ -1610,8 +1591,9 @@ class YtDownloaderApp {
 			];
 
 			await this.waitForYtDlpUpdate($("processingSearch"));
+			const runner = await browserRunner(this.state.ytDlp, "https://www.youtube.com/", this.state.preferences.cookieSource);
 			return await new Promise((resolve, reject) => {
-				const process = this.state.ytDlp.exec(args, {shell: false});
+				const process = runner.exec(args, {shell: false});
 				let stdout = "";
 				let stderr = "";
 
@@ -1688,7 +1670,7 @@ class YtDownloaderApp {
 	 * @param {string} url The video URL.
 	 * @param {boolean} [isFromPaste=false] Whether the request originated from paste button.
 	 */
-	async getInfo(url, isFromPaste = false) {
+	async getInfo(url, isFromPaste = false, source = null) {
 		const pasteBtn = $(CONSTANTS.DOM_IDS.PASTE_URL_BTN);
 		if (!isFromPaste) {
 			if (pasteBtn && pasteBtn.disabled) return;
@@ -1713,7 +1695,7 @@ class YtDownloaderApp {
 		if (this.isPlaylistUrl(safeUrl)) {
 			this.state.isFetchingInfo = false;
 			if (pasteBtn) pasteBtn.disabled = false;
-			this._redirectToPlaylist(safeUrl);
+			this._redirectToPlaylist(safeUrl, source);
 			return;
 		}
 
@@ -1723,7 +1705,7 @@ class YtDownloaderApp {
 			this._resetUIForNewLink();
 			this.state.videoInfo.url = safeUrl;
 			await this.waitForYtDlpUpdate($("processing"));
-			const metadata = await this._fetchVideoMetadata(safeUrl);
+			const metadata = await this._fetchVideoMetadata(safeUrl, source);
 			console.log("yt-dlp video info fetched:", {
 				id: metadata.id,
 				title: metadata.title,
@@ -1745,6 +1727,7 @@ class YtDownloaderApp {
 
 			this.state.videoInfo = {
 				...this.state.videoInfo,
+				cookieOverride: source,
 				id: metadata.id,
 				title: metadata.title,
 				channel: metadata.channel || "",
@@ -1777,7 +1760,7 @@ class YtDownloaderApp {
 				(error.message.includes("is a playlist") ||
 					error.message.includes("--flat-playlist"))
 			) {
-				this._redirectToPlaylist(url);
+				this._redirectToPlaylist(url, source);
 				return;
 			}
 			this._showError(error, url);
@@ -1821,6 +1804,7 @@ class YtDownloaderApp {
 		const downloadJob = {
 			type: type || this.state.batchPreset.type,
 			url: this.state.videoInfo.url,
+			cookieOverride: this.state.videoInfo.cookieOverride,
 			title: this.state.videoInfo.title,
 			channel: this.state.videoInfo.channel,
 			thumbnail: this.state.videoInfo.thumbnail,
@@ -1873,7 +1857,8 @@ class YtDownloaderApp {
 	 * @param {string} url The video URL.
 	 * @returns {Promise<object>} A promise that resolves with the parsed JSON metadata.
 	 */
-	_fetchVideoMetadata(url) {
+	async _fetchVideoMetadata(url, source = null) {
+		const runner = await browserRunner(this.state.ytDlp, url, source || this.state.preferences.cookieSource);
 		return new Promise((resolve, reject) => {
 			const {proxy} = this.state.preferences;
 			const args = [
@@ -1882,7 +1867,7 @@ class YtDownloaderApp {
 				// stderr can explain missing formats or expired cookies when metadata fails.
 				...(proxy ? ["--proxy", proxy] : []),
 
-				...this._getCookieArgs(),
+				...this._getCookieArgs(source),
 
 				...(this.state.jsRuntimePath
 					? [
@@ -1896,7 +1881,7 @@ class YtDownloaderApp {
 				url,
 			];
 
-			const process = this.state.ytDlp.exec(args, {shell: false});
+			const process = runner.exec(args, {shell: false});
 
 			const onBeforeUnload = () => {
 				if (process && !process.killed) {
@@ -2027,7 +2012,7 @@ class YtDownloaderApp {
 	 * @param {object} job The download job configuration and snapshot.
 	 * @param {AbortController} controller Abort controller for cancelling the download process.
 	 */
-	_runDownloadProcess(randomId, job, controller, retryArgs = null) {
+	async _runDownloadProcess(randomId, job, controller, retryArgs = null) {
 		this._ensureJobCommand(job);
 		let downloadArgs = retryArgs || job.downloadArgs;
 		let tempFilePath = job.tempFilePath;
@@ -2041,6 +2026,15 @@ class YtDownloaderApp {
 			job.command = this._formatYtDlpCommand(downloadArgs, job.url);
 		}
 
+		let runner = this.state.ytDlp;
+		if (job.cookieSource === "builtin" || job.cookieSource === "file") {
+			try {
+				runner = await browserRunner(runner, job.url, job.cookieSource);
+			} catch (error) {
+				this._handleDownloadError(error, randomId, controller);
+				return;
+			}
+		}
 		let didRetain = false;
 		if (job.usingInfoJson && !job._forceLiveUrl) {
 			this._retainInfoJson(job.infoJsonPath);
@@ -2049,7 +2043,7 @@ class YtDownloaderApp {
 
 		const replay = job.artworkAttempt?.replay();
 		const { proc: downloadProcess, finishSingle, attempt } = startMediaDownload(
-			this.state.ytDlp, downloadArgs, controller.signal, replay,
+			runner, downloadArgs, controller.signal, replay,
 		);
 		// An unverified artwork failure must not fall through to an unfiltered URL.
 		const canRetryLive = () => replay || !attempt || attempt.recovered();
@@ -2578,6 +2572,7 @@ class YtDownloaderApp {
 
 		const outputArgs = ["-P", this.state.downloadDir, "-o", template];
 
+		job.cookieSource = job.cookieOverride || this.state.preferences.cookieSource;
 		const baseArgs = [
 			"--no-playlist",
 			"--no-mtime",
@@ -2586,7 +2581,7 @@ class YtDownloaderApp {
 				? ["--concurrent-fragments", String(concurrentFragments)]
 				: []),
 
-			...this._getCookieArgs(),
+			...this._getCookieArgs(job.cookieOverride),
 
 			...(proxy ? ["--proxy", proxy] : []),
 
@@ -3871,6 +3866,7 @@ class YtDownloaderApp {
 			const chapterJob = {
 				type,
 				url: this.state.videoInfo.url,
+				cookieOverride: this.state.videoInfo.cookieOverride,
 				title: `${this.state.videoInfo.title} - ${chapterTitle}`,
 				chapterTitle,
 				chapterIndex: chapterNum,
@@ -4049,6 +4045,7 @@ class YtDownloaderApp {
 		const downloadJob = {
 			type: "subtitles",
 			url: this.state.videoInfo.url,
+			cookieOverride: this.state.videoInfo.cookieOverride,
 			title: this.state.videoInfo.title,
 			channel: this.state.videoInfo.channel,
 			thumbnail: this.state.videoInfo.thumbnail,
@@ -5395,13 +5392,13 @@ class YtDownloaderApp {
 		return false;
 	}
 
-	_redirectToPlaylist(url) {
+	_redirectToPlaylist(url, source) {
 		this._clearError();
 		if (window.switchView) {
 			window.switchView("view-playlist");
 		}
 		if (window.playlistDownloader?.loadPlaylistUrl) {
-			window.playlistDownloader.loadPlaylistUrl(url);
+			window.playlistDownloader.loadPlaylistUrl(url, source);
 		}
 		const msg =
 			window.playlistDownloader?.state?.currentMode === "selective"

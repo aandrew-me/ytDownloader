@@ -8,11 +8,11 @@
 	"version": "4.3.1",
 	"main": "main.js",
 	"scripts": {
-		"start": "electron .",
+		"start": "node scripts/electron-dev.js .",
 		"test": "playwright test",
 		"test:ffmpeg": "node tests/ffmpeg-integration.js",
 		"dist": "electron-builder",
-		"debug": "electron --inspect=5858 .",
+		"debug": "node scripts/electron-dev.js --inspect=5858 .",
 		"windows": "electron-builder -w",
 		"appx-test": "powershell -ExecutionPolicy Bypass -File ./test-appx.ps1",
 		"linux": "electron-builder -l",
@@ -36,12 +36,16 @@
 	"license": "GPL-3.0",
 	"description": "Download videos and audios from YouTube and many other sites",
 	"devDependencies": {
+		"@electron/fuses": "^1.8.0",
 		"@playwright/test": "^1.45.0",
 		"electron": "^45.7.0",
 		"electron-builder": "^26.15.7",
 		"typescript": "^7.0.2"
 	},
 	"build": {
+		"electronFuses": {
+			"enableCookieEncryption": true
+		},
 		"productName": "YTDownloader",
 		"appId": "io.github.aandrew_me.ytdn",
 		"copyright": "Copyright © Andrew",

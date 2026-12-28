@@ -189,7 +189,9 @@ app.on("window-all-closed", () => {
 async function initialize() {
 	await loadTranslations();
 
+	const browserCookies = await require("./src/browser.cjs").setupBrowser(USER_DATA_PATH, () => appState.mainWindow);
 	subscriptionDownloads = createSubscriptionDownloads({
+		browserCookies,
 		userData: USER_DATA_PATH,
 		resolveProxy: resolveSystemProxy,
 		addToHistory: (entry) => appState.downloadHistory.addDownload(entry),
@@ -795,10 +797,6 @@ function registerIpcHandlers() {
 			console.error("Failed to write clipboard:", error);
 			return false;
 		}
-	});
-
-	ipcMain.handle("get-cookies-path", () => {
-		return path.join(USER_DATA_PATH, "cookies.txt");
 	});
 
 	ipcMain.on("useTray", (_event, enabled) => {
