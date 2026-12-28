@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "“{query}” এর বানান পরীক্ষা করুন অথবা অন্য শব্দ দিয়ে খুঁজুন।",
 	"clearSettingsSearch": "অনুসন্ধান মুছুন",
 	"interfaceSettings": "ইন্টারফেস",
+	"hardwareAcceleration": "হার্ডওয়্যার ত্বরণ",
+	"hardwareAccelerationHint": "এটি বন্ধ করলে RAM কম ব্যবহার হতে পারে, তবে অ্যাপ ও বিল্ট-ইন ব্রাউজার কিছুটা কম মসৃণভাবে চলতে পারে। পরিবর্তন কার্যকর করতে অ্যাপটি পুনরায় চালু করুন।",
 	"appBehavior": "অ্যাপের আচরণ",
 	"changeFolder": "ফোল্ডার বদলান…",
 	"mediaDefaults": "মিডিয়ার ডিফল্ট",

@@ -99,7 +99,7 @@ const appState = {
 	indexPageIsOpen: true,
 	trayEnabled: false,
 	loadedLanguage: {},
-	config: {},
+	config: loadConfiguration(),
 	downloadHistory: new DownloadHistory(),
 	autoUpdateEnabled: false,
 	isManualUpdateCheck: false,
@@ -107,6 +107,9 @@ const appState = {
 	/** @type {string | null} Currently registered global hotkey accelerator */
 	registeredHotkeyAccelerator: null,
 };
+
+// Electron only accepts this setting before the ready event.
+if (appState.config.hardwareAcceleration === false) app.disableHardwareAcceleration();
 
 const gotTheLock = isTestEnv ? true : app.requestSingleInstanceLock();
 
@@ -180,11 +183,11 @@ app.on("window-all-closed", () => {
 });
 
 /**
- * Initializes the application by loading config, translations,
+ * Initializes the application by loading translations
  * and setting up handlers.
  */
 async function initialize() {
-	await Promise.all([loadConfiguration(), loadTranslations()]);
+	await loadTranslations();
 
 	subscriptionDownloads = createSubscriptionDownloads({
 		userData: USER_DATA_PATH,
@@ -555,6 +558,22 @@ function registerIpcHandlers() {
 		if (typeof color !== "string" || !BACKGROUND_COLOR.test(color)) return;
 		appState.config.backgroundColor = color;
 		win.setBackgroundColor(color);
+	});
+
+	ipcMain.handle("hardware-acceleration", (event, enabled) => {
+		const win = appState.mainWindow;
+		if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+			event.senderFrame !== win.webContents.mainFrame) throw new Error("Invalid settings request");
+
+		const previous = appState.config.hardwareAcceleration !== false;
+		if (enabled === undefined) return previous;
+		if (typeof enabled !== "boolean") throw new TypeError("Expected a boolean");
+		appState.config.hardwareAcceleration = enabled;
+		if (!saveConfiguration()) {
+			appState.config.hardwareAcceleration = previous;
+			throw new Error("Could not save hardware acceleration setting");
+		}
+		return enabled;
 	});
 
 	ipcMain.handle("get-main-logs", () => mainLogs);
@@ -1089,16 +1108,17 @@ function i18n(phrase) {
 /**
  * Loads the configuration from the config file.
  */
-async function loadConfiguration() {
+function loadConfiguration() {
 	try {
-		const fileContent = await fs.readFile(CONFIG_FILE_PATH, "utf8");
-		appState.config = JSON.parse(fileContent);
+		const config = JSON.parse(readFileSync(CONFIG_FILE_PATH, "utf8"));
+		if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("Invalid configuration");
+		return config;
 	} catch (error) {
 		console.log(
 			"Could not load config file, using defaults.",
 			error.message,
 		);
-		appState.config = {
+		return {
 			bounds: { width: 900, height: 640 },
 			isMaximized: false,
 		};
@@ -1108,8 +1128,10 @@ async function loadConfiguration() {
 function saveConfiguration() {
 	try {
 		writeFileSync(CONFIG_FILE_PATH, JSON.stringify(appState.config, null, 2));
+		return true;
 	} catch (error) {
 		console.error("Failed to save configuration:", error);
+		return false;
 	}
 }
 

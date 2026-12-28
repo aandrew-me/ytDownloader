@@ -434,3 +434,29 @@ test.describe("Preferences Page Tests", () => {
 		await expect(cards).toHaveCount(1);
 	});
 });
+
+test("hardware acceleration defaults on and changes only after restarting", async () => {
+	let userDataDir;
+	let initialAcceleration;
+	for (const [index, enabled] of [true, false, true].entries()) {
+		const { app, page } = await launchApp({}, undefined, null, { userDataDir, testAcceleration: true });
+		try {
+			userDataDir ??= await app.evaluate(({ app }) => app.getPath("userData"));
+			const isAccelerated = () => app.evaluate(({ app }) => app.isHardwareAccelerationEnabled());
+			initialAcceleration ??= await isAccelerated();
+			const expected = enabled && initialAcceleration;
+			expect(await isAccelerated()).toBe(expected);
+			await page.click("#preferenceWin");
+			const toggle = page.locator("#hardwareAcceleration");
+			await expect(toggle).toBeEnabled();
+			await expect(toggle).toBeChecked({ checked: enabled });
+			if (index === 2) break;
+			await toggle.click();
+			await expect(toggle).toBeEnabled();
+			await expect(toggle).toBeChecked({ checked: !enabled });
+			expect(await isAccelerated()).toBe(expected);
+		} finally {
+			await app.close();
+		}
+	}
+});

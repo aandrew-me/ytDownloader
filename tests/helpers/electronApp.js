@@ -63,8 +63,8 @@ const DEFAULT_MOCK_METADATA = {
 /**
  * Launches the Electron app headlessly with pre-injected yt-dlp/ffmpeg mocking script so initial config uses the mock.
  */
-async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_METADATA, targetPage = null) {
-	const testUserDataDir = path.join(os.tmpdir(), `ytdownloader-test-userdata-${crypto.randomUUID()}`);
+async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_METADATA, targetPage = null, options = {}) {
+	const testUserDataDir = options.userDataDir ?? path.join(os.tmpdir(), `ytdownloader-test-userdata-${crypto.randomUUID()}`);
 	if (!fs.existsSync(testUserDataDir)) {
 		fs.mkdirSync(testUserDataDir, { recursive: true });
 	}
@@ -76,7 +76,7 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 			"--is-test",
 			"--headless",
 			"--no-sandbox",
-			"--disable-gpu",
+			...(options.testAcceleration ? [] : ["--disable-gpu"]),
 		],
 		env: (() => {
 			const e = { ...process.env, NODE_ENV: "test", YTDOWNLOADER_TEST: "true" };

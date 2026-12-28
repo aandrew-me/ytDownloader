@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Egiaztatu «{query}» ondo idatzita dagoela edo saiatu beste hitz batekin.",
 	"clearSettingsSearch": "Garbitu bilaketa",
 	"interfaceSettings": "Interfazea",
+	"hardwareAcceleration": "Hardware-azelerazioa",
+	"hardwareAccelerationHint": "Aukera hau desaktibatuz gero, RAM gutxiago erabil daiteke, baina baliteke aplikazioa eta barneko nabigatzailea ez ibiltzea hain arin. Berrabiarazi aplikazioa aldaketak aplikatzeko.",
 	"appBehavior": "Aplikazioaren portaera",
 	"changeFolder": "Aldatu karpeta…",
 	"mediaDefaults": "Multimediaren lehenespenak",

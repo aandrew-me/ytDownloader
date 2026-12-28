@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "「{query}」の表記を確認するか、別のキーワードをお試しください。",
 	"clearSettingsSearch": "検索をクリア",
 	"interfaceSettings": "インターフェース",
+	"hardwareAcceleration": "ハードウェア アクセラレーション",
+	"hardwareAccelerationHint": "オフにするとメモリ使用量を抑えられますが、アプリや内蔵ブラウザーの動作が滑らかでなくなる場合があります。変更を適用するにはアプリを再起動してください。",
 	"appBehavior": "アプリの動作",
 	"changeFolder": "フォルダーを変更…",
 	"mediaDefaults": "メディアの既定値",

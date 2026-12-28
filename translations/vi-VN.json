@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Kiểm tra chính tả của “{query}” hoặc thử từ khóa khác.",
 	"clearSettingsSearch": "Xóa tìm kiếm",
 	"interfaceSettings": "Giao diện",
+	"hardwareAcceleration": "Tăng tốc phần cứng",
+	"hardwareAccelerationHint": "Tắt tùy chọn này có thể giảm mức sử dụng RAM, nhưng ứng dụng và trình duyệt tích hợp có thể chạy kém mượt mà hơn. Khởi động lại ứng dụng để áp dụng thay đổi.",
 	"appBehavior": "Hoạt động ứng dụng",
 	"changeFolder": "Đổi thư mục…",
 	"mediaDefaults": "Mặc định đa phương tiện",

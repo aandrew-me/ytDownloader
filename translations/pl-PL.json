@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Sprawdź pisownię „{query}” lub spróbuj innego słowa kluczowego.",
 	"clearSettingsSearch": "Wyczyść wyszukiwanie",
 	"interfaceSettings": "Interfejs",
+	"hardwareAcceleration": "Przyspieszenie sprzętowe",
+	"hardwareAccelerationHint": "Wyłączenie tej opcji może zmniejszyć zużycie pamięci RAM, ale aplikacja i wbudowana przeglądarka mogą działać mniej płynnie. Uruchom aplikację ponownie, aby zastosować zmiany.",
 	"appBehavior": "Działanie aplikacji",
 	"changeFolder": "Zmień folder…",
 	"mediaDefaults": "Domyślne ustawienia multimediów",

@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "请检查“{query}”的拼写或尝试其他关键词。",
 	"clearSettingsSearch": "清除搜索",
 	"interfaceSettings": "界面",
+	"hardwareAcceleration": "硬件加速",
+	"hardwareAccelerationHint": "关闭此选项可减少内存占用，但应用和内置浏览器可能不如之前流畅。重启应用后更改生效。",
 	"appBehavior": "应用行为",
 	"changeFolder": "更改文件夹…",
 	"mediaDefaults": "媒体默认值",

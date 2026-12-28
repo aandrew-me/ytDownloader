@@ -24,6 +24,8 @@
 	"settingsEmptyHint": "Vérifiez l’orthographe de « {query} » ou essayez un autre mot-clé.",
 	"clearSettingsSearch": "Effacer la recherche",
 	"interfaceSettings": "Interface",
+	"hardwareAcceleration": "Accélération matérielle",
+	"hardwareAccelerationHint": "Désactiver cette option peut réduire la consommation de mémoire vive, mais l’application et le navigateur intégré risquent de perdre en fluidité. Redémarrez l’application pour appliquer les modifications.",
 	"appBehavior": "Comportement",
 	"changeFolder": "Changer de dossier…",
 	"mediaDefaults": "Préférences multimédias",
