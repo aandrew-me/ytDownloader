@@ -155,7 +155,7 @@ function formatCommandForLog(ytDlpPath, args) {
 	}).join(" ");
 }
 
-function createSubscriptionDownloads({ userData, resolveProxy, addToHistory }) {
+function createSubscriptionDownloads({ userData, resolveProxy, addToHistory, browserCookies }) {
 	let settings;
 
 	async function runYtDlp(commandArgs, url, signal, timeoutMs) {
@@ -167,12 +167,7 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory }) {
 		const effectiveProxy = proxyMode === "system" ? await resolveProxy(url) : proxy;
 		const args = ["--ignore-config"];
 
-		if (cookieSource === "file") {
-			const cookiesPath = path.join(userData, "cookies.txt");
-			const cookieFile = await fs.stat(cookiesPath).catch(() => null);
-
-			if (cookieFile?.size) args.push("--cookies", cookiesPath);
-		} else if (cookieSource === "browser" && browser) {
+		if (cookieSource === "browser" && browser) {
 			args.push("--cookies-from-browser", browser);
 		}
 
@@ -189,13 +184,20 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory }) {
 		const executionSignal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
 		console.log("[Subscriptions] Command:", formatCommandForLog(ytDlpPath, args));
 
-		const execute = command => runner.execPromise(command, {
-			cwd: userData,
-			shell: false,
-			windowsHide: true,
-			maxBuffer: 64 * 1024 * 1024,
-			env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-		}, executionSignal);
+		const execute = async command => {
+			const file = ["file", "builtin"].includes(cookieSource) ? await browserCookies.exportCookies(url, cookieSource) : null;
+			try {
+				return await runner.execPromise(file ? ["--cookies", file, ...command] : command, {
+					cwd: userData,
+					shell: false,
+					windowsHide: true,
+					maxBuffer: 64 * 1024 * 1024,
+					env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+				}, executionSignal);
+			} finally {
+				if (file) await browserCookies.release(file);
+			}
+		};
 
 		const attempt = createThumbnailAttempt(args);
 		if (!attempt) return execute(args);

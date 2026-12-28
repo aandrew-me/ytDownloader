@@ -94,6 +94,11 @@
                     <span data-translate="navSearch">Search</span>
                 </button>
 
+				<button class="nav-item" id="browserWin" data-target="view-browser">
+					<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>
+					<span data-translate="navBrowser"></span>
+				</button>
+
                 <button class="nav-item" id="playlistWin" data-target="view-playlist">
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 11h9M3 17h6"/><path d="m15 12 6 4-6 4z"/></svg>
                     <span data-translate="navPlaylists">Playlists</span>
@@ -570,6 +575,64 @@
             </section>
 
             <!-- View 2: YouTube Search -->
+			<section id="view-browser" class="page-view hidden">
+				<form id="browserBar">
+					<button type="button" id="browserBack" data-translate-title="browserBack" disabled><svg viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></svg></button>
+					<button type="button" id="browserForward" data-translate-title="browserForward" disabled><svg viewBox="0 0 24 24"><path d="m14 5 7 7-7 7M21 12H3"/></svg></button>
+					<button type="button" id="browserReload" data-translate-title="browserReload" disabled><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button>
+					<button type="button" id="browserHome" data-translate-title="homepage"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3z"/></svg></button>
+					<input type="text" id="browserAddress" autocomplete="off" spellcheck="false" dir="ltr" data-translate-placeholder="browserAddress">
+					<button type="submit" data-translate-title="browserGo"><svg viewBox="0 0 24 24"><path d="M5 5v8h14m-5-5 5 5-5 5"/></svg></button>
+					<button type="button" id="browserExternal" data-translate-title="browserExternal" disabled><svg viewBox="0 0 24 24"><path d="M10 5H4v15h15v-6M13 3h8v8M21 3 10 14"/></svg></button>
+				</form>
+				<div id="browserViewport">
+					<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>
+					<h2 data-translate="homepage"></h2>
+					<p data-translate="browserIntro"></p>
+					<div id="browserShortcuts">
+						<button data-site="https://www.youtube.com/">
+							<svg aria-hidden="true" viewBox="0 0 24 24" style="color: #ff3345"><rect x="1" y="4" width="22" height="16" rx="5"/><path fill="white" d="M10 8v8l6-4z"/></svg>
+							<span data-translate="siteYouTube"></span>
+						</button>
+						<button data-site="https://www.instagram.com/">
+							<svg aria-hidden="true" viewBox="0 0 24 24" style="color: #ea468f"><g fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.6"/></g><circle cx="18" cy="6" r="1.3"/></svg>
+							<span data-translate="siteInstagram"></span>
+						</button>
+						<button data-site="https://www.tiktok.com/">
+							<svg aria-hidden="true" viewBox="0 0 24 24" style="color: var(--text)"><path d="M13 2h3.5a5 5 0 0 0 5 5v3.6a9 9 0 0 1-5-1.6v6.6A6.6 6.6 0 1 1 10 9v3.6a3 3 0 1 0 3 3z"/></svg>
+							<span data-translate="siteTikTok"></span>
+						</button>
+						<button data-site="https://soundcloud.com/">
+							<svg aria-hidden="true" viewBox="0 0 24 24" style="color: #ff7315"><path d="M10 7a6.6 6.6 0 0 1 11 4 3.6 3.6 0 0 1-1 7H10z"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M2 13v3m3-5v6m3-8v8"/></svg>
+							<span data-translate="siteSoundCloud"></span>
+						</button>
+						<button data-site="https://www.twitch.tv/">
+							<svg aria-hidden="true" viewBox="0 0 24 24" style="color: #9857ff"><path fill-rule="evenodd" d="M4 2h18v13l-6 6h-5l-3 3v-3H2V6zm2 2v13h4v3l3-3h4l3-3V4zm4 3h2v6h-2zm5 0h2v6h-2z"/></svg>
+							<span data-translate="siteTwitch"></span>
+						</button>
+						<button data-site="https://www.facebook.com/">
+							<svg aria-hidden="true" viewBox="0 0 24 24" style="color: #2879ed"><circle cx="12" cy="12" r="11"/><path fill="white" d="M14 23v-9h3l.5-3.5H14V9q0-2 2-2h1.7V4H15q-5 0-5 5v1.5H7V14h3v9z"/></svg>
+							<span data-translate="siteFacebook"></span>
+						</button>
+					</div>
+					<details id="browserPrivacy">
+						<summary>
+							<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>
+							<span data-translate="browserPrivacy"></span>
+						</summary>
+						<p data-translate="browserLocal"></p>
+						<p data-translate="browserCookieUse"></p>
+						<p data-translate="browserCookieChoice"></p>
+					</details>
+				</div>
+				<div id="browserActions">
+					<button class="btn secondary-btn" id="browserClear" data-translate="browserClear"></button>
+					<label id="browserCookieOption" hidden><input id="browserCookies" type="checkbox" checked> <span data-translate="browserCookies"></span></label>
+					<button class="btn greenBtn" id="browserDownload" data-translate="browserDownload" disabled></button>
+				</div>
+				<div id="browserMessage" role="status"></div>
+			</section>
+
             <section id="view-search" class="page-view hidden">
 				<h1 data-translate="youtubeSearch"></h1>
 				<form id="searchForm">
@@ -1756,13 +1819,28 @@
                                     <span id="cookieSourceTxt" data-translate="selectCookieSource">Select cookies source</span>
                                     <a id="learnMoreCookies" class="link-info" data-translate="learnMore">Learn more</a>
                                 </div>
-								<select id="cookieSource" aria-labelledby="cookieSourceTxt">
+								<select id="cookieSource" aria-labelledby="cookieSourceTxt" aria-describedby="cookieSourceInfo">
                                     <option value="none" id="none" data-translate="none">None</option>
-                                    <option value="browser" data-translate="cookiesFromBrowser">Browser</option>
+                                    <option value="builtin" data-translate="browserBuiltin"></option>
+									<option value="browser" data-translate="browserExternalSource"></option>
                                     <option value="file" data-translate="cookiesFromFile">File (Netscape format)</option>
                                 </select>
                             </div>
 
+							<div id="cookieSourceInfo" aria-live="polite">
+								<p data-source="none" data-translate="cookieNone" hidden></p>
+								<p data-source="builtin" data-translate="browserCookieUse" hidden></p>
+								<p data-source="browser" data-translate="cookieExternal" hidden></p>
+								<div data-source="file" id="cookieWarning" hidden>
+									<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3Z"/><path d="M12 9v4m0 4h.01"/></svg>
+									<div>
+										<span data-translate="cookieSensitive"></span>
+										<p id="cookieEncrypted" data-translate="cookieEncrypted"></p>
+										<div id="cookieStorageError" data-translate="cookieStorageError" hidden></div>
+									</div>
+								</div>
+								<p data-translate="cookieScope"></p>
+							</div>
                             <div class="prefBox" id="browserSelectBox">
                                 <span id="browserTxt" data-translate="selectBrowserForCookies">Select browser to use cookies from</span>
 								<select id="browser" aria-labelledby="browserTxt">
@@ -1783,6 +1861,10 @@
                                     <button id="addCookieBlockBtn" class="btn greenBtn" data-translate="addCookieBlock">+ Add Cookie Block</button>
                                 </div>
                                 <div id="cookieBlocksContainer" style="display: flex; flex-direction: column; gap: 14px; width: 100%;"></div>
+								<button type="button" id="deleteImportedCookies">
+									<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+									<span data-translate="deleteImportedCookies"></span>
+								</button>
                             </div>
                         </section>
 

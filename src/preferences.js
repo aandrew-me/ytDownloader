@@ -1,3 +1,4 @@
+import { importsReady, readImports, saveImports } from "./browser.js";
 import { getId, showPopup, escapeHtml, getYtDlpVersion, findSystemYtDlp, selectCustomYtDlp } from "./utils.js";
 
 const {
@@ -149,8 +150,8 @@ function initPreferences() {
 	};
 	updateAllPathDisplays(downloadPath);
 
-	getId("back")?.addEventListener("click", () => {
-		flushPendingCookieSync();
+	getId("back")?.addEventListener("click", async () => {
+		await flushCookieSave();
 		ipcRenderer.send("close-secondary");
 	});
 
@@ -256,123 +257,49 @@ function initPreferences() {
 	}
 
 	let cookieBlocks = [];
+	let deletingCookies = false;
 
-	function loadCookieBlocks() {
+	function showStorageError(failed) {
+		getId("cookieStorageError").hidden = !failed;
+		getId("cookieEncrypted").hidden = failed;
+	}
+
+	let loaded = false;
+	async function loadCookieBlocks() {
+		if (loaded) return;
+		loaded = true;
+		getId("addCookieBlockBtn").disabled = true;
 		try {
-			const rawBlocks = localStorage.getItem("netscapeCookieBlocks");
-			if (rawBlocks) {
-				const parsed = JSON.parse(rawBlocks);
-				if (Array.isArray(parsed)) {
-					cookieBlocks = parsed.map((item) => {
-						if (typeof item === "string") {
-							return { id: Date.now().toString() + Math.random(), content: item };
-						}
-						return item;
-					});
-				}
-			}
-		} catch (e) {
-			cookieBlocks = [];
-		}
-
-		const savedNetscapeCookies = localStorage.getItem("netscapeCookies") || "";
-
-		if (!Array.isArray(cookieBlocks) || cookieBlocks.length === 0) {
-			if (savedNetscapeCookies.trim().length > 0) {
-				cookieBlocks = [
-					{ id: Date.now().toString(), content: savedNetscapeCookies },
-				];
-			} else {
-				cookieBlocks = [{ id: Date.now().toString(), content: "" }];
-			}
+			showStorageError(await importsReady);
+			const items = await readImports();
+			cookieBlocks = (items.length ? items : [""]).map(content => ({ content }));
+			renderCookieBlocks();
+			updateDeleteButton();
+			getId("addCookieBlockBtn").disabled = false;
+		} catch {
+			showStorageError(true);
 		}
 	}
 
-	let syncTimer = null;
-	let cachedCookiesPath = null;
-
-	async function getCookiesPathCached() {
-		if (!cachedCookiesPath && ipcRenderer && ipcRenderer.invoke) {
-			try {
-				cachedCookiesPath = await ipcRenderer.invoke("get-cookies-path");
-			} catch (err) {
-				console.error("Failed to get cookies path:", err);
-			}
-		}
-		return cachedCookiesPath;
+	let cookieSaveTimer;
+	function flushCookieSave() {
+		if (cookieSaveTimer !== undefined) return saveCookieBlocks();
 	}
 
-	async function syncCookiesToFile() {
+	getId("view-preferences").addEventListener("view-hidden", flushCookieSave);
+	document.addEventListener("visibilitychange", flushCookieSave);
+	window.addEventListener("pagehide", flushCookieSave);
+
+	async function saveCookieBlocks() {
+		clearTimeout(cookieSaveTimer);
+		cookieSaveTimer = undefined;
+		updateDeleteButton();
 		try {
-			const cookiesPath = await getCookiesPathCached();
-			if (!cookiesPath) return;
-
-			const latestCombined = localStorage.getItem("netscapeCookies") || "";
-
-			if (!latestCombined || !latestCombined.trim()) {
-				if (fs && fs.existsSync && fs.existsSync(cookiesPath)) {
-					try {
-						fs.unlinkSync(cookiesPath);
-					} catch (e) {
-						fs.writeFileSync(cookiesPath, "", {
-							encoding: "utf8",
-							mode: 0o600,
-						});
-					}
-				}
-			} else {
-				if (fs && fs.writeFileSync) {
-					fs.writeFileSync(cookiesPath, latestCombined, {
-						encoding: "utf8",
-						mode: 0o600,
-					});
-				}
-			}
-		} catch (err) {
-			console.error("Failed to save cookies.txt:", err);
+			showStorageError(await saveImports(cookieBlocks.map(block => block.content)));
+		} catch {
+			showStorageError(true);
 		}
 	}
-
-	function saveAndSyncCookieBlocks(immediate = false) {
-		localStorage.setItem("netscapeCookieBlocks", JSON.stringify(cookieBlocks));
-		const combinedText = cookieBlocks
-			.map((b) => (b && b.content ? b.content.trim() : ""))
-			.filter(Boolean)
-			.join("\n\n");
-		localStorage.setItem("netscapeCookies", combinedText);
-
-		if (immediate) {
-			if (syncTimer) {
-				clearTimeout(syncTimer);
-				syncTimer = null;
-			}
-			syncCookiesToFile();
-		} else {
-			if (syncTimer) clearTimeout(syncTimer);
-			syncTimer = setTimeout(() => {
-				syncTimer = null;
-				syncCookiesToFile();
-			}, 300);
-		}
-	}
-
-	function flushPendingCookieSync() {
-		if (syncTimer) {
-			clearTimeout(syncTimer);
-			syncTimer = null;
-			syncCookiesToFile();
-		}
-	}
-
-	window.addEventListener("beforeunload", () => {
-		flushPendingCookieSync();
-	});
-
-	document.addEventListener("visibilitychange", () => {
-		if (document.visibilityState === "hidden") {
-			flushPendingCookieSync();
-		}
-	});
 
 	function renderCookieBlocks() {
 		const container = getId("cookieBlocksContainer");
@@ -410,11 +337,12 @@ function initPreferences() {
 					: "Remove";
 			removeBtn.textContent = removeText;
 			removeBtn.addEventListener("click", () => {
+				if (deletingCookies) return;
 				cookieBlocks.splice(index, 1);
 				if (cookieBlocks.length === 0) {
-					cookieBlocks.push({ id: Date.now().toString(), content: "" });
+					cookieBlocks.push({ content: "" });
 				}
-				saveAndSyncCookieBlocks(true);
+				saveCookieBlocks();
 				renderCookieBlocks();
 			});
 
@@ -433,8 +361,11 @@ function initPreferences() {
 			textarea.value = block.content || "";
 
 			textarea.addEventListener("input", (e) => {
+				if (deletingCookies) return;
 				block.content = e.target.value;
-				saveAndSyncCookieBlocks(false);
+				updateDeleteButton();
+				clearTimeout(cookieSaveTimer);
+				cookieSaveTimer = setTimeout(saveCookieBlocks, 300);
 				const updatedDomains = extractDomainsFromNetscape(block.content);
 				if (updatedDomains.length > 0) {
 					badge.textContent = `🌐 ${updatedDomains.join(", ")}`;
@@ -452,13 +383,42 @@ function initPreferences() {
 	}
 
 	getId("addCookieBlockBtn")?.addEventListener("click", () => {
-		cookieBlocks.push({ id: Date.now().toString(), content: "" });
-		saveAndSyncCookieBlocks(true);
+		if (deletingCookies) return;
+		cookieBlocks.push({ content: "" });
+		saveCookieBlocks();
 		renderCookieBlocks();
 	});
 
 	getId("addCookieBlockBtn")?.addEventListener("ytdownloader-refresh-blocks", () => {
-		renderCookieBlocks();
+		if (!deletingCookies) renderCookieBlocks();
+	});
+
+	const deleteImported = getId("deleteImportedCookies");
+	function updateDeleteButton() {
+		deleteImported.disabled = deletingCookies || (cookieBlocks.length > 0 && !cookieBlocks.some(block => block.content.trim()));
+	}
+
+	deleteImported.addEventListener("click", async () => {
+		if (deletingCookies || !confirm(window.i18n.__("deleteImportedConfirm"))) return;
+		deletingCookies = true;
+		for (const control of netscapeCookiesBox.querySelectorAll("textarea, button")) {
+			control.disabled = true;
+		}
+		try {
+			await flushCookieSave();
+			await saveImports([]);
+			showStorageError(false);
+			cookieBlocks = [{ content: "" }];
+		} catch (error) {
+			console.error("Failed to remove imported cookies", error);
+			showPopup(window.i18n.__("tryAgain"), true);
+		} finally {
+			deletingCookies = false;
+			renderCookieBlocks();
+			// An unreadable store has no editable blocks until clearing succeeds.
+			getId("addCookieBlockBtn").disabled = !cookieBlocks.length;
+			updateDeleteButton();
+		}
 	});
 
 	function updateBrowserHint() {
@@ -468,6 +428,9 @@ function initPreferences() {
 	}
 
 	function updateCookieSourceUI(source) {
+		for (const note of document.querySelectorAll("#cookieSourceInfo [data-source]")) {
+			note.hidden = note.dataset.source !== source;
+		}
 		updateBrowserHint();
 		if (flatpakEl) {
 			flatpakEl.style.display =
@@ -480,8 +443,6 @@ function initPreferences() {
 			if (browserSelectBox) browserSelectBox.style.display = "none";
 			if (netscapeCookiesBox) netscapeCookiesBox.style.display = "flex";
 			loadCookieBlocks();
-			renderCookieBlocks();
-			saveAndSyncCookieBlocks(true);
 		} else {
 			if (browserSelectBox) browserSelectBox.style.display = "none";
 			if (netscapeCookiesBox) netscapeCookiesBox.style.display = "none";

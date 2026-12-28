@@ -43,6 +43,7 @@ export async function switchView(targetViewId) {
 		}
 	});
 
+	target.dispatchEvent(new Event("view-shown"));
 	if (viewModules[targetViewId]) {
 		await viewModules[targetViewId]();
 		if (!target.classList.contains("active")) return;

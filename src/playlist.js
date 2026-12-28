@@ -1,3 +1,4 @@
+import { browserRunner } from "./browser.js";
 import { thumbnailArgs, startMediaDownload } from "./thumbnail.js";
 import { getId, formatTime, escapeHtml, buildCodecFilter, isAutoScrollEnabled, setAutoScrollEnabled, scrollItemIntoView, parseCustomArgs, filterPlaylistArgs, bridgeAbortSignal } from "./utils.js";
 import { clearError, explainError, showError, showInputError } from "./errors.js";
@@ -501,7 +502,7 @@ const playlistDownloader = {
 		this.fetchSelectivePlaylist(rawUrl);
 	},
 
-	async fetchSelectivePlaylist(rawUrl) {
+	async fetchSelectivePlaylist(rawUrl, source = null) {
 		let url;
 		try {
 			url = this.validateUrl(rawUrl);
@@ -511,6 +512,7 @@ const playlistDownloader = {
 			return;
 		}
 
+		this.selectiveState.cookieOverride = source;
 		this.selectiveState.url = url;
 		this.selectiveState.isFetching = true;
 		this.selectiveState.entries = [];
@@ -535,7 +537,7 @@ const playlistDownloader = {
 			"--no-warnings",
 			"--compat-options",
 			"no-youtube-unavailable-videos",
-			...(this.config.cookie.arg && this.config.cookie.val
+			...(!this.selectiveState.cookieOverride && this.config.cookie.arg && this.config.cookie.val
 				? [this.config.cookie.arg, this.config.cookie.val]
 				: []),
 			...(this.config.proxy
@@ -553,7 +555,8 @@ const playlistDownloader = {
 
 		try {
 			await window.app.waitForYtDlpUpdate(getId("processingPlaylistSelective"));
-			const proc = wrap.exec(args, { shell: false });
+			const runner = await this.cookieRunner(this.selectiveState, url);
+			const proc = runner.exec(args, { shell: false });
 			let stdout = "";
 			let stderr = "";
 
@@ -1042,7 +1045,7 @@ const playlistDownloader = {
 				...(this.state.jsRuntimePath
 					? ["--no-js-runtimes", "--js-runtime", this.state.jsRuntimePath]
 					: []),
-				...(this.config.cookie.arg && this.config.cookie.val
+				...(!this.selectiveState.cookieOverride && this.config.cookie.arg && this.config.cookie.val
 					? [this.config.cookie.arg, this.config.cookie.val]
 					: []),
 				...(this.config.proxy
@@ -1057,9 +1060,13 @@ const playlistDownloader = {
 			console.log(`Command: ${this.state.ytDlpPath}`, args.join(" "));
 
 			try {
-				const run = (command, recovery = null) => new Promise((resolve, reject) => {
+				const run = async (command, recovery = null) => {
+					const runner = await this.cookieRunner(this.selectiveState, entry.url);
+					return launch(runner, command, recovery);
+				};
+				const launch = (runner, command, recovery) => new Promise((resolve, reject) => {
 					const { proc, finishSingle, attempt } = startMediaDownload(
-						this.state.ytDlpWrap, command, abortController.signal, recovery?.attempt,
+						runner, command, abortController.signal, recovery?.attempt,
 					);
 					proc.on("progress", (prog) => {
 						if (!ownsRun()) return;
@@ -1200,7 +1207,7 @@ const playlistDownloader = {
 			await window.app.waitForYtDlpUpdate(this.ui.playlistNameDisplay, signal);
 			if (signal.aborted) return;
 			console.log(`Command: ${this.state.ytDlpPath}`, allArgs.join(" "));
-			this.runBatch(allArgs, type, signal, null, customArgs.length);
+			await this.runBatch(allArgs, type, signal, null, customArgs.length);
 		} catch (error) {
 			this.showError(error);
 		}
@@ -1239,7 +1246,7 @@ const playlistDownloader = {
 				? ["--no-js-runtimes", "--js-runtime", this.state.jsRuntimePath]
 				: []),
 
-			...(this.config.cookie.arg && this.config.cookie.val
+			...(!this.state.cookieOverride && this.config.cookie.arg && this.config.cookie.val
 				? [this.config.cookie.arg, this.config.cookie.val]
 				: []),
 
@@ -1357,9 +1364,14 @@ const playlistDownloader = {
 		];
 	},
 
-	runBatch(args, type, signal, recovery = null, customArgCount = 0) {
+	cookieRunner(state, url) {
+		return browserRunner(this.state.ytDlpWrap, url, state.cookieOverride || localStorage.getItem("cookieSource"));
+	},
+
+	async runBatch(args, type, signal, recovery = null, customArgCount = 0) {
+		const runner = await this.cookieRunner(this.state, this.state.url);
 		const rowsByIndex = recovery?.rowsByIndex ?? new Map();
-		const { proc: process, finish, attempt } = startMediaDownload(this.state.ytDlpWrap, args, signal, recovery?.attempt);
+		const { proc: process, finish, attempt } = startMediaDownload(runner, args, signal, recovery?.attempt);
 		this.state.currentDownloadProcess = process;
 		let count = recovery?.count ?? 0;
 		this.state.currentLocalCount = recovery ? rowsByIndex.values().next().value : 0;
@@ -1563,7 +1575,7 @@ const playlistDownloader = {
 				const group = recovery.groups.shift();
 				this.setBatchRetryStatus(group.rowsByIndex, "processing");
 				try {
-					this.runBatch(group.command, type, signal, { ...recovery, rowsByIndex: group.rowsByIndex });
+					await this.runBatch(group.command, type, signal, { ...recovery, rowsByIndex: group.rowsByIndex });
 					return;
 				} catch (err) {
 					recovery.failures.push(err);
@@ -1771,17 +1783,7 @@ const playlistDownloader = {
 		const cookieSource =
 			localStorage.getItem("cookieSource") ||
 			(localStorage.getItem("browser") ? "browser" : "none");
-		const cookiesPath = await ipcRenderer.invoke("get-cookies-path");
-
 		if (
-			cookieSource === "file" &&
-			cookiesPath &&
-			fs.existsSync(cookiesPath) &&
-			fs.statSync(cookiesPath).size > 0
-		) {
-			this.config.cookie.arg = "--cookies";
-			this.config.cookie.val = cookiesPath;
-		} else if (
 			cookieSource === "browser" &&
 			localStorage.getItem("browser")
 		) {
@@ -1992,16 +1994,17 @@ const playlistDownloader = {
 		return parsed.toString();
 	},
 
-	loadPlaylistUrl(rawUrl) {
+	loadPlaylistUrl(rawUrl, source = null) {
 		if (!this.ui.linkDisplay && !this.ui.selectiveContent) {
 			this.initUI();
 		}
 		if (this.state.currentMode === "selective") {
 			if (this.selectiveState.isFetching || this.selectiveState.isDownloading) return;
-			return this.fetchSelectivePlaylist(rawUrl);
+			return this.fetchSelectivePlaylist(rawUrl, source);
 		}
 		if (this.state.isDownloading) return;
 		try {
+			this.state.cookieOverride = source;
 			this.state.url = this.validateUrl(rawUrl);
 		} catch {
 			this.state.url = "";

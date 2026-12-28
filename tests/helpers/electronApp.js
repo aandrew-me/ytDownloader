@@ -70,6 +70,7 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 	}
 
 	const app = await electron.launch({
+		executablePath: options.executablePath,
 		args: [
 			path.join(__dirname, "../../main.js"),
 			`--user-data-dir=${testUserDataDir}`,
