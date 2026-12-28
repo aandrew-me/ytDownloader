@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "ویدیو با صدا",
+	"audioOnly": "فقط صدا",
+	"audioTrack": "ترک صوتی",
 	"noSettingsFound": "تنظیمی پیدا نشد",
 	"settingsEmptyHint": "املای «{query}» را بررسی کنید یا واژه دیگری را امتحان کنید.",
 	"clearSettingsSearch": "پاک کردن جستجو",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "پشتیبان اشتراک‌ها از 16 MB بیشتر است.",
 	"subscriptionsBackupChooseFile": "یک فایل پشتیبان اشتراک‌ها انتخاب کنید.",
 	"subscriptionsBackupFileChanged": "پشتیبان اشتراک‌ها هنگام خواندن تغییر کرد.",
-	"subscriptionsBackupInvalidJson": "پشتیبان اشتراک‌ها JSON معتبری نیست."
+	"subscriptionsBackupInvalidJson": "پشتیبان اشتراک‌ها JSON معتبری نیست.",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

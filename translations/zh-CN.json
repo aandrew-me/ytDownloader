@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "有声视频",
+	"audioOnly": "仅音频",
+	"audioTrack": "音轨",
 	"noSettingsFound": "未找到设置",
 	"settingsEmptyHint": "请检查“{query}”的拼写或尝试其他关键词。",
 	"clearSettingsSearch": "清除搜索",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "订阅备份超过 16 MB。",
 	"subscriptionsBackupChooseFile": "请选择订阅备份文件。",
 	"subscriptionsBackupFileChanged": "读取过程中订阅备份发生了变化。",
-	"subscriptionsBackupInvalidJson": "订阅备份不是有效的 JSON。"
+	"subscriptionsBackupInvalidJson": "订阅备份不是有效的 JSON。",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

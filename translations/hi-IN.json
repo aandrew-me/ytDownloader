@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "ऑडियो सहित वीडियो",
+	"audioOnly": "केवल ऑडियो",
+	"audioTrack": "ऑडियो ट्रैक",
 	"noSettingsFound": "कोई सेटिंग नहीं मिली",
 	"settingsEmptyHint": "“{query}” की वर्तनी जाँचें या कोई दूसरा शब्द आज़माएँ।",
 	"clearSettingsSearch": "खोज साफ़ करें",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "सब्सक्रिप्शन बैकअप 16 MB से अधिक है।",
 	"subscriptionsBackupChooseFile": "सब्सक्रिप्शन बैकअप फ़ाइल चुनें।",
 	"subscriptionsBackupFileChanged": "पढ़ते समय सब्सक्रिप्शन बैकअप बदल गया।",
-	"subscriptionsBackupInvalidJson": "सब्सक्रिप्शन बैकअप वैध JSON नहीं है।"
+	"subscriptionsBackupInvalidJson": "सब्सक्रिप्शन बैकअप वैध JSON नहीं है।",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

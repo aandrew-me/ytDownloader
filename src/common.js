@@ -299,8 +299,9 @@ let advancedHidden = true;
 
 export function advancedToggle() {
 	const advEl = getId("advanced");
-	const arrowVideo = getId("arrowLeftVideo");
-	const arrowAudio = getId("arrowLeftAudio");
+	for (const button of document.querySelectorAll("#hidden .options-toggle")) {
+		button.setAttribute("aria-expanded", String(advancedHidden));
+	}
 
 	if (advancedHidden) {
 		if (advEl) {
@@ -308,8 +309,6 @@ export function advancedToggle() {
 			void advEl.offsetHeight;
 			advEl.classList.add("open");
 		}
-		if (arrowVideo) arrowVideo.style.transform = "rotate(-90deg)";
-		if (arrowAudio) arrowAudio.style.transform = "rotate(-90deg)";
 		advancedHidden = false;
 	} else {
 		if (advEl) {
@@ -320,8 +319,6 @@ export function advancedToggle() {
 				}
 			}, 320);
 		}
-		if (arrowVideo) arrowVideo.style.transform = "rotate(0deg)";
-		if (arrowAudio) arrowAudio.style.transform = "rotate(0deg)";
 		advancedHidden = true;
 	}
 }

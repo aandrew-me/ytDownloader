@@ -1,4 +1,7 @@
 {
+	"videoWithAudio": "Video ja ääni",
+	"audioOnly": "Vain ääni",
+	"audioTrack": "Ääniraita",
 	"noSettingsFound": "Asetuksia ei löytynyt",
 	"settingsEmptyHint": "Tarkista hakusanan ”{query}” kirjoitusasu tai kokeile toista hakusanaa.",
 	"clearSettingsSearch": "Tyhjennä haku",
@@ -511,5 +514,13 @@
 	"subscriptionsBackupTooLarge": "Tilausten varmuuskopio ylittää 16 MB.",
 	"subscriptionsBackupChooseFile": "Valitse tilausten varmuuskopiotiedosto.",
 	"subscriptionsBackupFileChanged": "Tilausten varmuuskopio muuttui sitä lukiessa.",
-	"subscriptionsBackupInvalidJson": "Tilausten varmuuskopio ei ole kelvollinen JSON."
+	"subscriptionsBackupInvalidJson": "Tilausten varmuuskopio ei ole kelvollinen JSON.",
+	"homeTimeRange": "Time range",
+	"includeSubtitles": "Include subtitles with download",
+	"subtitleLanguageCount": "Languages available · {count}",
+	"saveSubtitlesOnly": "Save subtitles only",
+	"noSubtitlesAvailable": "No subtitles available",
+	"homeCompatibilityHint": "Convert to H.264 + AAC for wider device support. Takes longer.",
+	"homeCustomOptions": "Custom yt-dlp options",
+	"homeOptionsConfigured": "Configured"
 }

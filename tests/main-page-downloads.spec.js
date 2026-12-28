@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { chmod, mkdir, writeFile } = require("node:fs/promises");
-const { dirname, join } = require("node:path");
+const { basename, dirname, join } = require("node:path");
 const {
 	launchApp,
 	getExecutedCommands,
@@ -35,6 +35,156 @@ test.describe("Main Page Download Tests", () => {
 		if (electronApp) {
 			await electronApp.close();
 		}
+	});
+
+	test("download preview updates sizes, modes and embedded audio", async () => {
+		const downloadDir = await page.evaluate(() => window.app.state.downloadDir);
+		const homePath = page.locator("#homePathDisplay");
+		await expect(homePath).toBeVisible();
+		await expect(homePath).toHaveText(basename(downloadDir));
+		await expect(homePath).toHaveAttribute("title", downloadDir);
+		await page.route("https://i.ytimg.com/**", route => route.fulfill({
+			contentType: "image/png", path: "assets/images/thumb.png",
+		}));
+		await page.evaluate(() => window.app.getInfo("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+		await waitForInfoPanel(page);
+		await expect(page.locator("#previewImage")).toBeVisible();
+		await page.locator("#editMediaTitle").click();
+		await page.locator("#titleName").fill("Edited title");
+		await page.locator("#titleName").press("Enter");
+		await expect(page.locator("#editMediaTitle")).toHaveText("Edited title");
+		expect(await page.evaluate(() => window.app.state.videoInfo.title)).toBe("Edited title");
+		await page.locator("#editMediaTitle").click();
+		await page.locator("#titleName").fill("Unsaved");
+		await page.locator("#cancelTitle").click();
+		await expect(page.locator("#editMediaTitle")).toHaveText("Edited title");
+		await page.locator("#editMediaTitle").click();
+		await page.locator("#titleName").fill("  ");
+		await expect(page.locator("#applyTitle")).toBeDisabled();
+		await page.locator("#titleName").fill("First line\nSecond line");
+		await page.locator("#applyTitle").click();
+		await expect(page.locator("#editMediaTitle")).toHaveText("First line Second line");
+		await expect(page.locator("#downloadDestination span")).toHaveText(downloadDir);
+		await expect(page.locator("#previewMeta")).toContainText("Test Channel Name");
+		await expect(page.locator("#downloadEstimate")).toContainText("53 MB");
+		await page.locator("#videoFormatSelectContainer .ss-main").click();
+		await page.locator(".ss-option").filter({hasText: "720p"}).first().click();
+		await expect(page.locator("#audioForVideo")).toBeHidden();
+		await expect(page.locator("#downloadEstimate")).toContainText("25 MB");
+		const videoTab = page.locator("#videoToggle");
+		const audioTab = page.locator("#audioToggle");
+		const selectedBackground = await videoTab.evaluate(tab => getComputedStyle(tab).backgroundColor);
+		const idleBackground = await audioTab.evaluate(tab => getComputedStyle(tab).backgroundColor);
+		expect(selectedBackground).not.toBe(idleBackground);
+		await audioTab.click();
+		await expect(audioTab).toHaveCSS("background-color", selectedBackground);
+		await expect(videoTab).toHaveCSS("background-color", idleBackground);
+		await videoTab.click();
+		await expect(videoTab).toHaveCSS("background-color", selectedBackground);
+		await expect(audioTab).toHaveCSS("background-color", idleBackground);
+		await audioTab.click();
+		await expect(page.locator("#audioDownload")).toBeVisible();
+		await expect(page.locator("#videoDownload")).toBeHidden();
+		await expect(page.locator("#downloadEstimate")).toContainText("3 MB");
+		await page.locator("#advancedAudioToggle").click();
+		await expect(page.locator("#advancedAudioToggle")).toHaveAttribute("aria-expanded", "true");
+	});
+
+	test("More options tracks overrides and restores defaults", async () => {
+		await page.evaluate(() => {
+			window.__mockMetadata.duration = 245;
+			window.__mockMetadata.subtitles = {
+				en: [{ ext: "vtt", name: "English - en" }],
+				es: [{ ext: "vtt", name: "Spanish" }],
+			};
+			return window.app.getInfo(window.__mockMetadata.url);
+		});
+		await waitForInfoPanel(page);
+		const toggle = page.locator("#advancedVideoToggle");
+		const count = toggle.locator(".option-count");
+		await toggle.click();
+		await expect(page.locator("#selectedRangeDuration")).toHaveText("04:05");
+		await expect(page.locator("#subLanguageSelect option[value=en]")).toHaveText("English");
+		await expect(page.locator("#subChecked")).not.toBeChecked();
+		await expect(page.locator("#downloadSubtitlesBtn")).toBeEnabled();
+		await expect(page.locator("#customArgsInputHome")).toBeHidden();
+		await expect(page.locator("#resetHomeOptions")).toBeHidden();
+
+		await page.locator("#min-time").fill("00:15");
+		await page.locator("#min-time").press("Tab");
+		await expect(page.locator("#selectedRangeDuration")).toHaveText("03:50");
+		await expect(count).toHaveText("1");
+		await page.locator("#resetHomeRange").click();
+		await expect(page.locator("#selectedRangeDuration")).toHaveText("04:05");
+		await expect(count).toBeHidden();
+
+		await page.locator("#subLanguageSelect").selectOption("es");
+		await page.locator("#subFormatSelect").selectOption("vtt");
+		await page.locator("#subChecked").check();
+		await page.locator("#compatibleModeChecked").check();
+		await page.locator("#quitChecked").check();
+		await page.locator("#homeCustomOptions summary").click();
+		await page.locator("#customArgsInputHome").fill("--no-mtime");
+		await expect(page.locator("#homeArgsConfigured")).toBeVisible();
+		await toggle.click();
+		await expect(count).toHaveText("4");
+		await toggle.click();
+		await page.locator("#resetHomeOptions").click();
+		await expect(page.locator("#homeOutputFormatSelect")).toBeEnabled();
+		await expect(page.locator("#homeOutputFormatSelect")).toHaveValue("auto");
+		await expect(page.locator("#subLanguageSelect")).toHaveValue("en");
+		await expect(page.locator("#subFormatSelect")).toHaveValue("srt");
+		await expect(page.locator("#customArgsInputHome")).toBeHidden();
+		await expect(page.locator("#customArgsInputHome")).toHaveValue("");
+		await expect(count).toBeHidden();
+	});
+
+	test("preview handles unknown audio size and a replacement link", async () => {
+		await page.evaluate(async () => {
+			window.__mockMetadata.title = "HDR Without Limits | Brilliant 8K Dolby Vision 60fps (4K/8K TV)";
+			window.__mockMetadata.thumbnail = "";
+			window.__mockMetadata.formats.find(f => f.format_id === "140").filesize = null;
+			await window.app.getInfo("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+		});
+		await waitForInfoPanel(page);
+		await expect(page.locator("#previewImage")).toBeHidden();
+		await expect(page.locator("#downloadEstimate")).toContainText("Video ≈ 50 MB · Audio —");
+		await page.locator("#audioFormatSelectContainer .ss-main").click();
+		await page.locator(".ss-option").filter({hasText: "No Audio"}).first().click();
+		await expect(page.locator("#videoToggle")).toHaveText("Video");
+		await expect(page.locator("#downloadEstimate")).toContainText("50 MB");
+		await page.evaluate(async () => {
+			window.__mockMetadata.title = "Another title";
+			await window.app.getInfo("https://www.youtube.com/watch?v=abcdefghijk");
+		});
+		await expect(page.locator("#editMediaTitle")).toHaveText("Another title");
+		await page.locator("#closeHidden").click();
+		await expect(page.locator("#singleModeSection #pasteUrl")).toBeVisible();
+	});
+
+	test("toolbar switch and link drops follow the active download mode", async () => {
+		const auto = page.locator("#autoDownloadToggleBtn");
+		await auto.click();
+		await expect(auto).toBeChecked();
+		await expect(page.locator("#quickPresetBar")).toBeVisible();
+		await auto.click();
+		await expect(auto).not.toBeChecked();
+		const drop = text => page.evaluate(value => {
+			const dataTransfer = new DataTransfer();
+			dataTransfer.setData("text/uri-list", value);
+			const home = document.getElementById("view-home");
+			for (const type of ["dragover", "drop"]) {
+				home.dispatchEvent(new DragEvent(type, {dataTransfer, cancelable: true}));
+			}
+		}, text);
+		const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+		await drop(url);
+		await expect(page.locator("#hidden")).toBeVisible();
+		await drop(url + "\nhttps://example.org/video");
+		await expect(page.locator("#batchUrlsInput")).toHaveValue(url + "\nhttps://example.org/video");
+		await drop(url);
+		await expect(page.locator("#batchUrlsInput")).toHaveValue(url + "\nhttps://example.org/video\n" + url);
+		await expect(page.locator("#view-home")).not.toHaveClass(/drag-over/);
 	});
 
 	test("paste button is disabled during link fetching and re-enabled after completion", async () => {
@@ -314,6 +464,9 @@ test.describe("Main Page Download Tests", () => {
 		// Switch to Audio tab
 		await page.evaluate(() => document.getElementById("audioToggle").click());
 
+		await expect(page.getByRole("region", {name: "Extract Audio from Video"})).toBeVisible();
+		await expect(page.locator("#extractQualitySelect")).toHaveAccessibleName("Quality");
+
 		// Select extract format mp3
 		await page.evaluate(() => {
 			const sel = document.getElementById("extractSelection");
@@ -326,7 +479,7 @@ test.describe("Main Page Download Tests", () => {
 		await clearExecutedCommands(page);
 
 		// Trigger Extract
-		await triggerClick(page, "extractBtn");
+		await page.getByRole("button", {name: "Extract", exact: true}).click();
 
 		await page.waitForFunction(() => {
 			const cmds = window.__executedCommands || [];
