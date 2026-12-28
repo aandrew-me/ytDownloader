@@ -73,6 +73,75 @@ test.describe("Compressor Page Tests", () => {
 		await expect(button).toHaveAccessibleName("Compressor");
 	});
 
+	test("locale changes refresh compressor labels without losing the queue or target", async () => {
+		const fr = require("../translations/fr-FR.json");
+		await page.click("#homeWin");
+		await page.evaluate(() => window.i18n.setLocale("fr-FR"));
+		await page.click("#compressorWin");
+		await expect(page.locator("#choose-videos")).toHaveText(fr.chooseFiles);
+		await expect(page.locator("#file-summary")).toHaveText(fr.dropVideos);
+		await page.click('[data-quality="target-size"]');
+		await expect(page.locator("#target-label")).toHaveText(fr.sizePerFile);
+		await page.selectOption("#target-unit", "target-percent");
+		await page.fill("#target-percent-input", "35");
+		await attachTestFile(page);
+		await page.click("#homeWin");
+		await page.evaluate(() => window.i18n.setLocale("en"));
+		await page.click("#compressorWin");
+		await expect(page.locator("#choose-videos")).toHaveText("+ Add files");
+		await expect(page.locator("#file-summary")).toContainText("Files (1)");
+		await expect(page.locator("#target-label")).toHaveText("Percentage of original size");
+		await expect(page.locator("#target-percent-input")).toHaveValue("35");
+		await expect(page.locator("#selected-files")).toContainText("test_video.mp4");
+	});
+
+	test("conflicting outputs explain how to process files separately", async ({}, testInfo) => {
+		const folder = testInfo.outputPath("conflict");
+		fs.mkdirSync(folder, {recursive: true});
+		const files = ["clip.mp4", "clip_compressed.mp4"].map(name => {
+			const file = path.join(folder, name);
+			fs.writeFileSync(file, "test");
+			return file;
+		});
+		await page.setInputFiles("#fileInput", files);
+		await page.click("#compress-btn");
+		const error = page.locator("#compressorError");
+		await expect(error).toContainText("process it separately");
+		await expect(error).toContainText("output format");
+		await expect(page.locator("#selected-files .status-item")).toHaveCount(2);
+	});
+
+	test("a removed row's output stays reserved until the file is deleted", async ({}, testInfo) => {
+		const folder = testInfo.outputPath("shared");
+		const first = path.join(folder, "clip.mp4");
+		const second = path.join(folder, "other", "clip.mp4");
+		fs.mkdirSync(path.dirname(second), {recursive: true});
+		fs.writeFileSync(first, "first");
+		fs.writeFileSync(second, "second");
+		// Supply the output that the mocked FFmpeg process would have created.
+		const output = path.join(folder, "clip_compressed.mp4");
+		fs.writeFileSync(output, "saved");
+
+		await page.setInputFiles("#fileInput", first);
+		await page.click("#compress-btn");
+		await page.locator(".status-item.success [data-action=remove]").click();
+		await page.setInputFiles("#fileInput", second);
+		await electronApp.evaluate(({BrowserWindow}, dir) => {
+			BrowserWindow.getAllWindows()[0].webContents.send("directory-path", [dir]);
+		}, folder);
+		await expect(page.locator("#custom-folder-path")).toHaveText(folder);
+		await page.click("#compress-btn");
+		await expect(page.locator("#compressorError")).toContainText("Output conflicts");
+		expect(await getFfmpegCommands(page)).toHaveLength(1);
+
+		fs.unlinkSync(output);
+		await clearExecutedCommands(page);
+		await page.click("#compress-btn");
+		await waitForFfmpegCommand(page);
+		expect((await getFfmpegCommands(page))[0].at(-1)).toBe(output);
+		await expect(page.locator("#compressorError")).toBeEmpty();
+	});
+
 	test("selected filenames are displayed literally", async () => {
 		const names = ["Video <sample> & notes.mp4", "Second video.mp4"];
 		const input = page.locator("#fileInput");
@@ -86,9 +155,9 @@ test.describe("Compressor Page Tests", () => {
 		for (const name of names) {
 			await expect(selectedFiles).toContainText(name);
 		}
-		await expect(selectedFiles.locator("br")).toHaveCount(2);
-		await input.setInputFiles([]);
-		await expect(selectedFiles).toHaveText("No files selected");
+		await expect(selectedFiles.locator(".status-item")).toHaveCount(2);
+		await page.click("#clear-files");
+		await expect(selectedFiles).toBeEmpty();
 	});
 
 	test("small file quality preset generates correct -crf 28 argument", async () => {
@@ -161,12 +230,14 @@ test.describe("Compressor Page Tests", () => {
 
 		await page.click('button[data-quality="custom"]');
 
-		// In compressor.js: crf = 69 - sliderVal. Setting slider to 39 gives crf = 30.
-		await page.evaluate(() => {
-			const slider = document.getElementById("quality-slider");
-			slider.value = "39";
-			slider.dispatchEvent(new Event("input", { bubbles: true }));
-		});
+		const slider = page.getByRole("slider", {name: "Choose exact CRF"});
+		await expect(slider).toHaveValue("23");
+		await slider.press("End");
+		await expect(page.locator("#crf-val")).toHaveValue("51");
+		await slider.press("Home");
+		await expect(page.locator("#crf-val")).toHaveValue("18");
+		await slider.fill("30");
+		await expect(page.locator("#crf-val")).toHaveValue("30");
 
 		await clearExecutedCommands(page);
 
@@ -208,6 +279,7 @@ test.describe("Compressor Page Tests", () => {
 		await attachTestFile(page);
 
 		await page.click('button[data-quality="balanced"]');
+		await page.click("#advanced-toggle-btn");
 		await page.selectOption("#encoder", "x265");
 
 		await clearExecutedCommands(page);
@@ -228,6 +300,7 @@ test.describe("Compressor Page Tests", () => {
 		await attachTestFile(page);
 
 		await page.click('button[data-quality="balanced"]');
+		await page.click("#advanced-toggle-btn");
 		await page.selectOption("#compression-speed", "slow");
 
 		await clearExecutedCommands(page);
@@ -248,6 +321,7 @@ test.describe("Compressor Page Tests", () => {
 		await attachTestFile(page);
 
 		await page.click('button[data-quality="balanced"]');
+		await page.click("#advanced-toggle-btn");
 		await page.selectOption("#audio-format", "copy");
 
 		await clearExecutedCommands(page);
@@ -268,6 +342,7 @@ test.describe("Compressor Page Tests", () => {
 		await attachTestFile(page);
 
 		await page.click('button[data-quality="balanced"]');
+		await page.click("#advanced-toggle-btn");
 		await page.selectOption("#file_extension", "mkv");
 
 		await clearExecutedCommands(page);
@@ -281,6 +356,27 @@ test.describe("Compressor Page Tests", () => {
 
 		const outputPath = ffmpegCmd[ffmpegCmd.length - 1];
 		expect(outputPath.endsWith(".mkv")).toBe(true);
+	});
+
+	test("destination and suffix stay aligned and preview the output name", async () => {
+		await page.setViewportSize({width: 1200, height: 800});
+		await attachTestFile(page, "holiday.mp4");
+		const folder = page.locator("#custom-folder-select");
+		const suffix = page.locator("#output-suffix");
+		const destination = path.join(os.tmpdir(), "long folder name ".repeat(5), "Clips");
+		await electronApp.evaluate(({BrowserWindow}, dir) => {
+			BrowserWindow.getAllWindows()[0].webContents.send("directory-path", [dir]);
+		}, destination);
+		await expect(folder).toHaveAttribute("title", destination);
+		await expect(folder).toHaveAccessibleName("Change folder…");
+		const bounds = await folder.boundingBox();
+		expect(await suffix.boundingBox()).toMatchObject({y: bounds.y, height: bounds.height});
+		await suffix.fill("_small");
+		await expect(page.locator("#output-preview")).toHaveText("holiday_small.mp4");
+		await page.setViewportSize({width: 660, height: 720});
+		await page.click("#reset-folder");
+		await expect(folder).toBeFocused();
+		await expect(folder).toContainText("Output in same folder");
 	});
 
 	test("empty suffix on same folder falls back to _compressed to prevent source overwrite", async () => {
@@ -306,6 +402,7 @@ test.describe("Compressor Page Tests", () => {
 		await attachTestFile(page, "sample.mp4");
 
 		await page.click('button[data-quality="balanced"]');
+		await page.click("#advanced-toggle-btn");
 		await page.selectOption("#file_extension", "mkv");
 		await page.fill("#output-suffix", "_small720");
 
@@ -326,6 +423,7 @@ test.describe("Compressor Page Tests", () => {
 		await attachTestFile(page, "video_uppercase.MP4");
 
 		await page.click('button[data-quality="balanced"]');
+		await page.click("#advanced-toggle-btn");
 		await page.selectOption("#file_extension", "mp4");
 		await page.fill("#output-suffix", "");
 
@@ -346,6 +444,7 @@ test.describe("Compressor Page Tests", () => {
 		await attachTestFile(page);
 
 		await page.click('button[data-quality="balanced"]');
+		await page.click("#advanced-toggle-btn");
 		await page.selectOption("#file_extension", "no-video");
 		await page.selectOption("#audio-format", "mp3");
 
@@ -363,5 +462,85 @@ test.describe("Compressor Page Tests", () => {
 		const caIndex = ffmpegCmd.indexOf("-c:a");
 		expect(ffmpegCmd[caIndex + 1]).toBe("mp3");
 		expect(ffmpegCmd[ffmpegCmd.length - 1].endsWith(".mp3")).toBe(true);
+	});
+
+	test("shows measured savings and growth in the original rows, then accepts more files", async ({}, testInfo) => {
+		const folder = testInfo.outputPath("sizes");
+		fs.mkdirSync(folder, {recursive: true});
+		const inputs = ["first", "second"].map((name, index) => {
+			const source = path.join(folder, name + ".mp4");
+			fs.writeFileSync(source, Buffer.alloc(4096));
+			// The mock emits a successful close. Supply the actual files for the stat call.
+			fs.writeFileSync(path.join(folder, name + "_compressed.mp4"), Buffer.alloc(index ? 6144 : 1024));
+			return source;
+		});
+		for (const source of inputs) await page.setInputFiles("#fileInput", source);
+		await expect(page.locator("#file-summary")).toContainText("8 KB");
+		// Avoid auto-probing during the timed part of the batch.
+		await page.click("#advanced-toggle-btn");
+		await page.selectOption("#encoder", "x264");
+		await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+		await page.clock.pauseAt(new Date("2026-01-01T12:00:01Z"));
+		await page.click("#compress-btn");
+		const rows = page.locator("#selected-files .status-item");
+		await expect(rows).toHaveCount(2);
+		await page.clock.runFor(10);
+		await expect(rows.last().getByRole("progressbar", {name: "second.mp4"})).toBeVisible();
+		const open = rows.first().getByRole("button", {name: /^Open/});
+		const folderButton = rows.first().getByRole("button", {name: /^Show in folder/});
+		await expect(open).toHaveCSS("font-size", "13px");
+		await expect(folderButton).toHaveCSS("font-size", "13px");
+		await page.clock.resume();
+		await expect(rows.first()).toContainText("4 KB → 1 KB");
+		await expect(rows.first()).toContainText("75% smaller");
+		await expect(rows.last()).toContainText("4 KB → 6 KB");
+		await expect(rows.last()).toContainText("50% larger");
+		await expect(folderButton).toHaveCSS("font-size", "13px");
+		await expect(rows.first()).toContainText("first_compressed.mp4");
+		await expect(page.locator("#compress-btn")).toHaveText("Compress more");
+		await rows.last().getByRole("button", {name: /Remove/}).click();
+		await expect(rows).toHaveCount(1);
+	});
+
+	test("target controls appear only in Target Size mode", async () => {
+		const target = page.locator("#target-size-container");
+		await expect(target).toBeHidden();
+		await page.click('[data-quality="target-size"]');
+		await expect(target).toBeVisible();
+		await page.click('[data-quality="custom"]');
+		await expect(target).toBeHidden();
+		await page.click('[data-quality="quality"]');
+		await expect(target).toBeHidden();
+	});
+
+	test("percentage mode previews the original fraction and validates input", async () => {
+		await attachTestFile(page);
+		await page.click('[data-quality="target-size"]');
+		await page.selectOption("#target-unit", "target-percent");
+		await page.fill("#target-percent-input", "25");
+		await expect(page.locator("#target-preview")).toContainText("75% smaller");
+		await page.fill("#target-percent-input", "120");
+		await page.click("#compress-btn");
+		await expect(page.locator("#target-percent-input")).toBeFocused();
+		await page.click('[data-quality="custom"]');
+		await page.fill("#crf-val", "19");
+		await expect(page.locator("#quality-slider")).toHaveValue("19");
+	});
+
+	test("cancelling stops the queue and retry reuses the same row", async () => {
+		await attachTestFile(page);
+		await attachTestFile(page, "second.mp4");
+		await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+		await page.clock.pauseAt(new Date("2026-01-01T12:00:01Z"));
+		await page.click("#compress-btn");
+		await page.click("#cancel-btn");
+		await page.clock.resume();
+		const row = page.locator(".status-item").first();
+		await expect(row).toContainText("Cancelled");
+		await expect(page.locator(".status-item").last()).not.toContainText("Cancelled");
+		await page.evaluate(() => { window.__mockCompressionError = "No space left on device"; });
+		await row.getByRole("button", {name: /Retry/}).click();
+		await expect(row).toContainText("disk space");
+		await expect(page.locator(".status-item")).toHaveCount(2);
 	});
 });

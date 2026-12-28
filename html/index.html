@@ -1220,149 +1220,153 @@
             <!-- View 5: Video Compressor -->
             <section id="view-compressor" class="page-view hidden">
                 <template>
-                <div class="container">
-                    <div class="drop-zone">
-                        <p data-translate="dragAndDropFiles">Drag and drop file(s)</p>
-                        <input type="file" id="fileInput" multiple hidden>
-                        <label for="fileInput" class="fileinput-btn" data-translate="chooseFiles">Choose File(s)</label>
-                        <div id="selected-files" data-translate="noFilesSelected">No files selected</div>
-                    </div>
+				<div class="compress-panel">
+					<div class="drop-zone">
+						<input type="file" id="fileInput" multiple hidden>
+						<div class="file-heading">
+							<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M12 16V3m-6 6 6-6 6 6M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>
+							</svg>
+							<strong id="file-summary"></strong>
+							<button id="choose-videos"></button>
+						</div>
+						<div id="selected-files"></div>
+					</div>
 					<div id="compressorError"></div>
 
-                    <div class="main-quality-container">
-                        <input type="hidden" id="video-quality" value="balanced">
-                        <div class="settings-group full-width-settings">
-                            <label class="compress-label" data-translate="videoQuality">Video Quality</label>
-                            <div class="quality-presets">
-                                <button type="button" class="preset-btn" data-quality="small">
-                                    <span class="preset-title" data-translate="qualitySmallFile">Small File</span>
-                                    <span class="preset-desc" data-translate="qualitySmallFileDesc">Decent quality, smaller size</span>
-                                </button>
-                                <button type="button" class="preset-btn active" data-quality="balanced">
-                                    <span class="preset-title" data-translate="qualityBalanced">Balanced</span>
-                                    <span class="preset-desc" data-translate="qualityBalancedDesc">Recommended</span>
-                                </button>
-                                <button type="button" class="preset-btn" data-quality="high">
-                                    <span class="preset-title" data-translate="qualityHigh">High Quality</span>
-                                    <span class="preset-desc" data-translate="qualityHighDesc">Excellent detail, larger size</span>
-                                </button>
-                                <button type="button" class="preset-btn" id="custom-quality-btn" data-quality="custom">
-                                    <span class="preset-title" data-translate="qualityCustom">Custom</span>
-                                    <span class="preset-desc" data-translate="qualityCustomDesc">Choose exact CRF</span>
-                                </button>
-                                <button type="button" class="preset-btn" id="target-size-btn" data-quality="target-size">
-                                    <span class="preset-title" data-translate="qualityTargetSize">Target Size</span>
-                                    <span class="preset-desc" data-translate="qualityTargetSizeDesc">Specify target MB</span>
-                                </button>
-                                <button type="button" class="preset-btn" id="target-percent-btn" data-quality="target-percent">
-                                    <span class="preset-title" data-translate="qualityTargetPercent">Target %</span>
-                                    <span class="preset-desc" data-translate="qualityTargetPercentDesc">Compress to % of size</span>
-                                </button>
-                            </div>
+					<fieldset id="compression-options">
+						<input type="hidden" id="video-quality" value="balanced">
+						<div class="compression-modes">
+							<button data-quality="quality" data-translate="quality"></button>
+							<button data-quality="target-size" data-translate="qualityTargetSize"></button>
+							<button data-quality="custom" data-translate="qualityCustom"></button>
+						</div>
+						<div class="quality-presets">
+						<button type="button" class="preset-btn" data-quality="small">
+							<span class="preset-title" data-translate="qualitySmallFile">Small File</span>
+							<span class="preset-desc" data-translate="qualitySmallFileDesc">Decent quality, smaller size</span>
+						</button>
+						<button type="button" class="preset-btn active" data-quality="balanced">
+							<span class="preset-title" data-translate="qualityBalanced">Balanced</span>
+							<span class="preset-desc" data-translate="qualityBalancedDesc">Recommended</span>
+						</button>
+						<button type="button" class="preset-btn" data-quality="high">
+							<span class="preset-title" data-translate="qualityHigh">High Quality</span>
+							<span class="preset-desc" data-translate="qualityHighDesc">Excellent detail, larger size</span>
+						</button>
+						</div>
+						<div id="custom-quality-container" hidden>
+							<div class="crf-header">
+								<div>
+									<label id="crf-label" for="crf-val" data-translate="qualityCustomDesc"></label>
+									<small id="crf-hint" data-translate="crfHint"></small>
+								</div>
+								<input type="number" id="crf-val" min="18" max="51" value="23" required aria-describedby="crf-hint">
+							</div>
+							<input type="range" id="quality-slider" min="18" max="51" value="23" aria-labelledby="crf-label" aria-describedby="crf-hint">
+							<small class="crf-scale" aria-hidden="true">
+								<span>18 · <span data-translate="qualityHigh"></span></span>
+								<span><span data-translate="qualitySmallFile"></span> · 51</span>
+							</small>
+						</div>
+						<div id="target-size-container" hidden>
+							<label id="target-label"></label>
+							<div class="target-field">
+								<input type="number" id="target-size-input" min="0.01" max="10000" step="any" value="25" required>
+								<input type="number" id="target-percent-input" min="1" max="99" value="50" required hidden>
+								<select id="target-unit" aria-labelledby="target-label">
+									<option value="target-size">MB</option>
+									<option value="target-percent">%</option>
+								</select>
+							</div>
+							<output id="target-preview" for="target-size-input target-percent-input target-unit"></output>
+						</div>
+						<button id="advanced-toggle-btn" aria-expanded="false" aria-controls="advanced-settings-collapse">
+							<span data-translate="advancedSettings"></span>
+							<small id="encoder-summary"></small>
+						</button>
+						<div id="advanced-settings-collapse" hidden>
+							<div id="settings-group-container">
+								<div class="settings-group">
+									<label class="compress-label" for="file_extension" data-translate="videoFormat">Video format</label>
+									<select class="select compress-select" id="file_extension">
+										<option value="unchanged" data-translate="unchanged">Unchanged</option>
+										<option value="mp4">mp4</option>
+										<option value="mkv">mkv</option>
+										<option value="no-video" data-translate="noVideo">No video</option>
+									</select>
+								</div>
 
-                            <div id="custom-quality-container" class="custom-slider-container" style="display: none;">
-                                <div class="slider-header">
-                                    <span class="crf-value-label">CRF: <span id="crf-val">23</span></span>
-                                    <span class="crf-description" id="crf-desc" data-translate="qualityBalancedDesc">Recommended</span>
-                                </div>
-                                <div class="slider-wrapper">
-                                    <span class="slider-extremes" data-translate="worst">Worst</span>
-                                    <input type="range" id="quality-slider" min="18" max="51" step="1" value="46">
-                                    <span class="slider-extremes" data-translate="best">Best</span>
-                                </div>
-                            </div>
+								<div class="settings-group">
+									<label class="compress-label" for="encoder" data-translate="videoEncoder">Video Encoder</label>
+									<select class="select compress-select" id="encoder">
+										<option value="auto" data-translate="auto">Auto</option>
+										<option value="x264">x264</option>
+										<option value="x265">x265</option>
+										<option class="qsv_opt" value="qsv">x264 (Intel QSV Hardware Acceleration)</option>
+										<option class="qsv_opt" value="hevc_qsv">x265 (Intel QSV Hardware Acceleration)</option>
+										<option class="amf_opt" value="amf">x264 (AMD Hardware Acceleration)</option>
+										<option class="amf_opt" value="hevc_amf">x265 (AMD Hardware Acceleration)</option>
+										<option class="nvidia_opt" value="nvenc">x264 (NVIDIA Hardware Acceleration)</option>
+										<option class="nvidia_opt" value="hevc_nvenc">x265 (NVIDIA Hardware Acceleration)</option>
+										<option class="vaapi_opt" value="vaapi">x264 (VA-API Hardware Acceleration)</option>
+										<option class="vaapi_opt" value="hevc_vaapi">x265 (VA-API Hardware Acceleration)</option>
+										<option class="videotoolbox_opt" value="videotoolbox">x264 (VideoToolbox Hardware Acceleration)</option>
+										<option class="videotoolbox_opt" value="hevc_videotoolbox">x265 (VideoToolbox Hardware Acceleration)</option>
+										<option value="copy" data-translate="copyVideo">Copy video</option>
+									</select>
+								</div>
 
-                            <div id="target-size-container" class="target-size-container" style="display: none;">
-                                <label class="compress-label" for="target-size-input" data-translate="targetSizeMB">Target Size (MB)</label>
-                                <input type="number" id="target-size-input" class="select compress-select" min="1" max="10000" value="25" placeholder="e.g. 25">
-                            </div>
+								<div class="settings-group">
+									<label class="compress-label" for="compression-speed" data-translate="compressionSpeed">Compression Speed</label>
+									<select class="select compress-select" id="compression-speed">
+										<option data-translate="fast" value="fast">Fast</option>
+										<option data-translate="medium" selected value="medium">Medium</option>
+										<option data-translate="slow" value="slow">Slow</option>
+									</select>
+								</div>
 
-                            <div id="target-percent-container" class="target-percent-container" style="display: none;">
-                                <label class="compress-label" for="target-percent-input" data-translate="targetPercentLabel">Target Percentage (%)</label>
-                                <input type="number" id="target-percent-input" class="select compress-select" min="1" max="99" value="50" placeholder="e.g. 50">
-                            </div>
-                        </div>
-                    </div>
-
-                    <button type="button" class="advanced-toggle-btn" id="advanced-toggle-btn">
-                        <span class="toggle-icon">▸</span> <span data-translate="advancedSettings">Advanced Settings</span>
-                    </button>
-
-                    <div id="advanced-settings-collapse" class="advanced-settings-collapse collapsed">
-                        <div id="settings-group-container">
-                            <div class="settings-group">
-                                <label class="compress-label" for="file_extension" data-translate="videoFormat">Video format</label>
-                                <select class="select compress-select" id="file_extension">
-                                    <option value="unchanged" data-translate="unchanged">Unchanged</option>
-                                    <option value="mp4">mp4</option>
-                                    <option value="mkv">mkv</option>
-                                    <option value="no-video">No video</option>
-                                </select>
-                            </div>
-
-                            <div class="settings-group">
-                                <label class="compress-label" for="encoder" data-translate="videoEncoder">Video Encoder</label>
-                                <select class="select compress-select" id="encoder">
-                                    <option value="auto" data-translate="auto">Auto</option>
-                                    <option value="x264">x264</option>
-                                    <option value="x265">x265</option>
-                                    <option class="qsv_opt" value="qsv">x264 (Intel QSV Hardware Acceleration)</option>
-                                    <option class="qsv_opt" value="hevc_qsv">x265 (Intel QSV Hardware Acceleration)</option>
-                                    <option class="amf_opt" value="amf">x264 (AMD Hardware Acceleration)</option>
-                                    <option class="amf_opt" value="hevc_amf">x265 (AMD Hardware Acceleration)</option>
-                                    <option class="nvidia_opt" value="nvenc">x264 (NVIDIA Hardware Acceleration)</option>
-                                    <option class="nvidia_opt" value="hevc_nvenc">x265 (NVIDIA Hardware Acceleration)</option>
-                                    <option class="vaapi_opt" value="vaapi">x264 (VA-API Hardware Acceleration)</option>
-                                    <option class="vaapi_opt" value="hevc_vaapi">x265 (VA-API Hardware Acceleration)</option>
-                                    <option class="videotoolbox_opt" value="videotoolbox">x264 (VideoToolbox Hardware Acceleration)</option>
-                                    <option class="videotoolbox_opt" value="hevc_videotoolbox">x265 (VideoToolbox Hardware Acceleration)</option>
-                                    <option value="copy" data-translate="copyVideo">Copy video</option>
-                                </select>
-                            </div>
-
-                            <div class="settings-group">
-                                <label class="compress-label" for="compression-speed" data-translate="compressionSpeed">Compression Speed</label>
-                                <select class="select compress-select" id="compression-speed">
-                                    <option data-translate="fast" value="fast">Fast</option>
-                                    <option data-translate="medium" selected value="medium">Medium</option>
-                                    <option data-translate="slow" value="slow">Slow</option>
-                                </select>
-                            </div>
-
-                            <div class="settings-group">
-                                <label class="compress-label" for="audio-format" data-translate="audioFormat">Audio Format</label>
-                                <select class="select compress-select" id="audio-format">
-                                    <option value="copy" data-translate="unchanged">Unchanged</option>
-                                    <option value="aac">aac</option>
-                                    <option value="mp3">mp3</option>
-                                </select>
-                            </div>
-
-                            <div class="settings-group">
-                                <div class="compress-label" data-translate="outputSuffix">Output suffix</div>
-                                <input type="text" name="suffix" id="output-suffix" class="select compress-select"
-                                    placeholder="No suffix needs different output folder" value="_compressed">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="output-folder-box">
-                        <div class="output-folder-conf">
-                            <span class="compress-label" data-translate="outputInSameFolder">Output in same folder</span>
-                            <input checked type="checkbox" name="output-folder" id="output-folder-input">
-                        </div>
-                        <div class="output-folder-conf">
-                            <button class="blueBtn" id="custom-folder-select" data-translate="selectCustomFolder">Select Custom Folder</button>
-                            <span id="custom-folder-path"></span>
-                        </div>
-                    </div>
-
-                    <div class="button-group">
-                        <button class="blueBtn" id="compress-btn" data-translate="startCompression">Start Compression</button>
-                        <button class="advancedToggle" id="cancel-btn" data-translate="cancel">Cancel</button>
-                    </div>
-                </div>
-                <div id="compression-status"></div>
+								<div class="settings-group">
+									<label class="compress-label" for="audio-format" data-translate="audioFormat">Audio Format</label>
+									<select class="select compress-select" id="audio-format">
+										<option value="copy" data-translate="unchanged">Unchanged</option>
+										<option value="aac">aac</option>
+										<option value="mp3">mp3</option>
+									</select>
+								</div>
+							</div>
+							<div class="compress-line">
+								<small data-translate="encoderHint"></small>
+								<button id="reset-encoding" data-translate="resetToDefault"></button>
+							</div>
+						</div>
+						<div class="compress-output">
+							<div class="folder-field">
+								<label for="custom-folder-select" data-translate="destinationFolder"></label>
+								<div class="folder-controls">
+									<button id="custom-folder-select" aria-labelledby="folder-change" aria-describedby="custom-folder-path">
+										<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+											<path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/>
+										</svg>
+										<span class="folder-location"><bdi id="custom-folder-path"></bdi></span>
+										<span id="folder-change" data-translate="changeFolder"></span>
+									</button>
+									<button id="reset-folder" data-translate="resetTemplate" data-translate-title="outputInSameFolder" hidden></button>
+								</div>
+							</div>
+							<label class="suffix-field"><span data-translate="outputSuffix"></span>
+								<input type="text" id="output-suffix" value="_compressed" spellcheck="false" aria-describedby="output-preview">
+							</label>
+							<small id="output-preview" dir="auto"></small>
+						</div>
+					</fieldset>
+					<div class="compress-actions" hidden>
+						<span id="batch-progress" role="status"></span>
+						<button id="clear-files" data-translate="searchClear"></button>
+						<button id="compress-btn"></button>
+						<button id="cancel-btn" data-translate="cancelCompression" hidden></button>
+					</div>
+				</div>
                 </template>
             </section>
 
