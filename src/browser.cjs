@@ -50,6 +50,7 @@ async function setupBrowser(userData, getWindow) {
 	function getProfile() {
 		if (profile) return profile;
 		profile = session.fromPartition("persist:browser");
+		profile.setSpellCheckerEnabled(false);
 		profile.setUserAgent(chromeUserAgent());
 		profile.registerPreloadScript({ type: "frame", filePath: path.join(__dirname, "player-buffers.cjs") });
 		profile.setPermissionCheckHandler(() => false);
@@ -134,7 +135,7 @@ async function setupBrowser(userData, getWindow) {
 	function create(win) {
 		const guest = new WebContentsView({ webPreferences: {
 			session: getProfile(), sandbox: true, contextIsolation: true, nodeIntegration: false,
-			webSecurity: true, disableDialogs: true,
+			webSecurity: true, disableDialogs: true, spellcheck: false, enableWebSQL: false,
 			preload: path.join(__dirname, "browser-links.cjs"),
 		} });
 		const contents = guest.webContents;

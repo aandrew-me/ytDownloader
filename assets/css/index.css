@@ -58,8 +58,6 @@ body {
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 	background: var(--box-main, rgba(15, 23, 42, 0.95));
-	backdrop-filter: blur(20px);
-	-webkit-backdrop-filter: blur(20px);
 	border-right: 1px solid var(--box-separation, rgba(255, 255, 255, 0.08));
 	display: flex;
 	flex-direction: column;
@@ -832,9 +830,7 @@ img {
 	position: absolute;
 	top: 6px;
 	right: 6px;
-	background: rgba(15, 23, 42, 0.75);
-	backdrop-filter: blur(4px);
-	-webkit-backdrop-filter: blur(4px);
+	background: rgba(15, 23, 42, 0.88);
 	border: 1px solid rgba(255, 255, 255, 0.15);
 	padding: 5px;
 	border-radius: 6px;
@@ -1349,9 +1345,7 @@ img {
 	left: 6px;
 	bottom: 6px;
 	padding: 2px 7px;
-	background: rgba(15, 23, 42, 0.8);
-	backdrop-filter: blur(6px);
-	-webkit-backdrop-filter: blur(6px);
+	background: rgba(15, 23, 42, 0.9);
 	color: #ffffff;
 	border-radius: 5px;
 	font-size: 11px;
@@ -2137,9 +2131,7 @@ img {
 	position: absolute;
 	bottom: 4px;
 	right: 4px;
-	background: rgba(0, 0, 0, 0.75);
-	backdrop-filter: blur(4px);
-	-webkit-backdrop-filter: blur(4px);
+	background: rgba(0, 0, 0, 0.88);
 	color: white;
 	font-size: 0.7rem;
 	font-weight: 700;
@@ -2740,8 +2732,6 @@ input[type="number"]::-webkit-outer-spin-button {
 	border: 1px solid var(--box-separation, rgba(255, 255, 255, 0.12));
 	border-radius: 50px;
 	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-	backdrop-filter: blur(12px);
-	-webkit-backdrop-filter: blur(12px);
 	transition: all 0.3s ease;
 	opacity: 0.8;
 }
@@ -4519,6 +4509,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
 	box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35) !important;
 }
 
+.ss-content:not(.ss-open) {
+	visibility: hidden;
+	transition: none;
+	transform: none;
+}
+
 .prefBox .ss-main {
 	width: min(280px, 100%);
 	min-width: 200px;
@@ -6141,7 +6137,6 @@ textarea:focus {
 	flex-direction: column;
 	gap: 16px;
 	box-sizing: border-box;
-	backdrop-filter: blur(12px);
 	box-shadow: var(--box-shadow, 0 4px 20px rgba(0, 0, 0, 0.15));
 	text-align: start;
 }
@@ -7065,7 +7060,6 @@ body.rtl .header-core {
 /* Dependencies tab styling */
 .dep-card {
 	transition: all 0.25s ease;
-	backdrop-filter: blur(12px);
 	box-shadow: var(--box-shadow, 0 4px 20px rgba(0, 0, 0, 0.15));
 }
 

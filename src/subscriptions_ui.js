@@ -333,8 +333,11 @@ function renderScanPanel(id) {
 	toolbar.querySelector('[data-action="scan-select-none"]').disabled = scan.selected.size === 0;
 	panel.append(toolbar);
 
+	const pageSize = 50;
+	const start = scan.page * pageSize;
 	const list = el("div", "subs-scan-videos");
-	videos.forEach((video, index) => {
+	for (let index = start; index < Math.min(start + pageSize, videos.length); index++) {
+		const video = videos[index];
 		const label = el("label", "subs-scan-video");
 		const checkbox = document.createElement("input");
 		checkbox.type = "checkbox";
@@ -358,8 +361,26 @@ function renderScanPanel(id) {
 		}
 		label.append(checkbox, text);
 		list.append(label);
-	});
+	}
 	panel.append(list);
+	if (videos.length > pageSize) {
+		const pages = el("div", "history-pages");
+		const last = Math.ceil(videos.length / pageSize) - 1;
+		const first = Math.max(0, Math.min(scan.page - 2, last - 4));
+		const end = Math.min(last, first + 4);
+		function addPage(page) {
+			const button = makeButton(String(page + 1), "", "scan-page", id, `scan-page-${id}-${page}`);
+			button.dataset.page = page;
+			if (page === scan.page) button.setAttribute("aria-current", "page");
+			pages.append(button);
+		}
+		if (first > 0) addPage(0);
+		if (first > 1) pages.append("…");
+		for (let page = first; page <= end; page++) addPage(page);
+		if (end < last - 1) pages.append("…");
+		if (end < last) addPage(last);
+		panel.append(pages);
+	}
 
 	if (scan.queueError) {
 		const errorBox = el("p", "subs-inline-error", scan.queueError);
@@ -526,6 +547,7 @@ function restoreFocus(focusKey, selection) {
 }
 
 function renderList(forceFocusKey) {
+	if (!view.classList.contains("active")) return;
 	const active = document.activeElement;
 	const inside = Boolean(active && listEl.contains(active));
 	const selection = inside && typeof active.selectionStart === "number"
@@ -810,6 +832,7 @@ async function scanForVideos(id) {
 		state.scans.set(key, {
 			loading: false,
 			videos: Array.isArray(videos) ? videos : [],
+			page: 0,
 			selected: new Set(),
 			error: "",
 			queueing: false,
@@ -1026,8 +1049,14 @@ function bindEvents() {
 			checkNow(id);
 		} else if (action === "scan") {
 			scanForVideos(id);
+		} else if (action === "scan-page") {
+			const scan = state.scans.get(id);
+			scan.page = Number(button.dataset.page);
+			scanPanelRoot(id).replaceWith(renderScanPanel(id));
+			restoreFocus(button.dataset.focusKey);
 		} else if (action === "close-scan") {
 			state.scans.delete(String(id));
+			api.discardScan(id).catch(console.error);
 			renderList(`scan-${id}`);
 		} else if (action === "scan-select-all" || action === "scan-select-none") {
 			const scan = state.scans.get(String(id));
@@ -1121,6 +1150,7 @@ function bindEvents() {
 if (view && listEl) {
 	updateFormatFields();
 	bindEvents();
+	view.addEventListener("view-hidden", () => listEl.replaceChildren());
 	let refreshFrame = null;
 	api.onChange(() => {
 		if (refreshFrame !== null || !view.classList.contains("active")) return;
