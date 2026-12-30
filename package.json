@@ -11,6 +11,7 @@
 	"scripts": {
 		"start": "node scripts/electron-dev.js .",
 		"test": "playwright test",
+		"test:packaged": "playwright test -c tests/packaged.config.js",
 		"test:ffmpeg": "node tests/ffmpeg-integration.js",
 		"dist": "electron-builder",
 		"debug": "node scripts/electron-dev.js --inspect=5858 .",

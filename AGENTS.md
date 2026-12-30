@@ -77,4 +77,24 @@ Desktop audio and video downloader GUI powered by Electron, yt-dlp, and FFmpeg.
    - In renderer code, cancel running processes by calling `proc.kill()` on the returned process wrapper or passing an `AbortSignal`.
 5. **Testing**:
    - Add unit/integration specs to `tests/*.spec.js`.
-   - When testing Electron flows, use the test helper in `tests/helpers/electronApp.js` with mocked `yt-dlp` output (`__mockYtDlp`).
+   - For Electron flows in `npm test`, use `tests/helpers/electronApp.js` with mocked `yt-dlp` output (`__mockYtDlp`).
+
+## Packaged app smoke test
+
+Run `npm run test:packaged` with native Node 24, project dependencies and one trusted ZIP of the current app version in `release/`. Set `PACKAGE_DIR` to use another directory. To build locally, prepare `ffmpeg/bin` and its shared libraries as in `.github/workflows/main.yml`.
+
+| Host | Build command | Test prerequisites |
+| --- | --- | --- |
+| Windows x64 | `npm run dist -- --win zip --publish=never` | yt-dlp on PATH, tar.exe |
+| macOS Intel or Apple Silicon | `npm run dist -- --mac zip --publish=never` | Homebrew yt-dlp, lipo, ditto |
+| Linux x64 or ARM64 | `npm run dist -- --linux zip --publish=never` | yt-dlp on PATH, unzip, readelf, a display or `xvfb-run -a npm run test:packaged` |
+
+Keep `tests/app.packaged.js` separate from the mocked suite. It launches the extracted app in a temporary profile with real yt-dlp and bundled FFmpeg and ffprobe. It checks native architectures, Homebrew detection on macOS, dependency selection, preferences after restart, Unicode paths, cancellation, retry cleanup and compression. Only native file chooser results are simulated.
+
+Serve controlled media over loopback. To regenerate the fixture, use a full FFmpeg build with lavfi.
+
+```sh
+ffmpeg -f lavfi -i testsrc2=size=320x180:rate=24 -f lavfi -i sine=frequency=440 -t 3 -c:v libx264 -crf 15 -c:a aac -movflags +faststart tests/fixtures/sample.mp4
+```
+
+Pull requests run `npm test` on Linux and cancel superseded runs. Manually run **Build and Release** to test all five ZIPs without publishing. Pushes to `release` build full artifacts and test each ZIP. Linux jobs upload the same build to the GitHub draft and Snap Store edge channel only after their ZIP test passes. Check all five jobs before publishing the draft. Set `PACKAGE_ZIP` to the exact filename when several ZIPs share a directory. Installer behavior, OS trust prompts and external sites are outside this suite.

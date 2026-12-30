@@ -1,0 +1,172 @@
+name: Native packages
+on:
+    workflow_call:
+        inputs:
+            release:
+                type: boolean
+                default: false
+        secrets:
+            SNAPCRAFT_TOKEN:
+                required: false
+
+jobs:
+    package:
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - target: macos-arm64
+                      os: macos-latest
+                      zip: YTDownloader_Mac_arm64.zip
+                    - target: macos-intel
+                      os: macos-26-intel
+                      zip: YTDownloader_Mac_x64.zip
+                    - target: linux-x64
+                      os: ubuntu-latest
+                      zip: YTDownloader_Linux.zip
+                    - target: linux-arm64
+                      os: ubuntu-24.04-arm
+                      zip: YTDownloader_Linux_arm64.zip
+                    - target: windows-x64
+                      os: windows-latest
+                      zip: YTDownloader_Win.zip
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Setup LXD
+              if: inputs.release && startsWith(matrix.target, 'linux-')
+              uses: canonical/setup-lxd@v1
+
+            - name: Prepare Linux binaries
+              if: startsWith(matrix.target, 'linux-')
+              run: |
+                  if [ "${{ matrix.target }}" = "linux-arm64" ]; then
+                      FFMPEG_ARCH="linuxarm64"
+                      NODE_ARCH="arm64"
+                  else
+                      FFMPEG_ARCH="linux64"
+                      NODE_ARCH="x64"
+                  fi
+                  FFMPEG_FILE="ffmpeg-n6.1-latest-${FFMPEG_ARCH}-gpl-shared-6.1-lto"
+                  sudo apt-get update
+                  sudo apt-get install -y patchelf binutils zsync xvfb xauth python3-venv
+                  if [ "${{ inputs.release }}" = "true" ]; then
+                      sudo snap install snapcraft --classic
+                  fi
+                  wget "https://github.com/aandrew-me/FFmpeg-Builds-Custom/releases/download/latest/${FFMPEG_FILE}.tar.xz"
+                  NODE_ARCHIVE=$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep "linux-${NODE_ARCH}\.tar\.xz$" | awk '{print $2}')
+                  curl -fsSL "https://nodejs.org/dist/latest-v22.x/${NODE_ARCHIVE}" | tar -xJ --strip-components=2 --wildcards '*/bin/node'
+                  chmod +x node
+                  tar -xf "${FFMPEG_FILE}.tar.xz"
+                  mv "${FFMPEG_FILE}" ffmpeg
+                  chmod +x ffmpeg/bin/ffmpeg
+                  chmod +x ffmpeg/bin/ffprobe
+                  patchelf --set-rpath '$ORIGIN/../lib' ffmpeg/bin/ffmpeg
+                  patchelf --set-rpath '$ORIGIN/../lib' ffmpeg/bin/ffprobe
+                  rm "${FFMPEG_FILE}.tar.xz"
+
+            - name: Prepare Intel macOS binaries
+              if: matrix.target == 'macos-intel'
+              run: |
+                  mkdir -p ffmpeg/bin
+                  curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_amd64 -o ffmpeg/bin/ffmpeg
+                  curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffprobe_macos_amd64 -o ffmpeg/bin/ffprobe
+                  chmod +x ffmpeg/bin/ffmpeg
+                  chmod +x ffmpeg/bin/ffprobe
+
+            - name: Prepare Apple Silicon binaries
+              if: matrix.target == 'macos-arm64'
+              run: |
+                  mkdir -p ffmpeg/bin
+                  curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_arm64 -o ffmpeg/bin/ffmpeg
+                  curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffprobe_macos_arm64 -o ffmpeg/bin/ffprobe
+                  chmod +x ffmpeg/bin/ffmpeg
+                  chmod +x ffmpeg/bin/ffprobe
+
+            - name: Prepare Windows x64 binaries
+              if: matrix.target == 'windows-x64'
+              shell: powershell
+              run: |
+                  curl.exe -fsSL "https://nodejs.org/dist/latest-v22.x/win-x64/node.exe" -o node.exe
+                  curl.exe -fsSL "https://github.com/aandrew-me/FFmpeg-Builds-Custom/releases/download/latest/ffmpeg-n6.1-latest-win64-gpl-shared-6.1-lto.zip" -o ffmpeg_win64.zip
+                  Expand-Archive -Path ffmpeg_win64.zip -DestinationPath .
+                  Move-Item -Path .\ffmpeg-n6.1-latest-win64-gpl-shared-6.1-lto -Destination .\ffmpeg
+                  Remove-Item -Path ffmpeg_win64.zip
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Build native ZIP without publishing
+              if: ${{ !inputs.release }}
+              shell: bash
+              run: |
+                  case "$RUNNER_OS" in
+                      Windows) npm run dist -- --win zip --publish=never ;;
+                      macOS) npm run dist -- --mac zip --publish=never ;;
+                      Linux) npm run dist -- --linux zip --publish=never -c.linux.artifactName=${{ matrix.zip }} ;;
+                  esac
+
+            - name: Build release artifacts
+              if: inputs.release
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+              shell: bash
+              run: |
+                  case "${{ matrix.target }}" in
+                      macos-*) npm run gh-mac ;;
+                      windows-x64) npm run gh-windows ;;
+                      linux-x64) node scripts/linux-release.js x64 --publish=never ;;
+                      linux-arm64) node scripts/linux-release.js arm64 --publish=never ;;
+                  esac
+
+            - name: Exercise packaged ZIP
+              shell: bash
+              env:
+                  PACKAGE_ZIP: ${{ matrix.zip }}
+                  PACKAGE_ARCH: ${{ endsWith(matrix.target, 'arm64') && 'arm64' || 'x64' }}
+              run: |
+                  if [ "$RUNNER_OS" = "macOS" ]; then
+                      brew install yt-dlp
+                  else
+                      if [ "$RUNNER_OS" = "Windows" ]; then
+                          python -m venv .media-tools
+                          source .media-tools/Scripts/activate
+                      else
+                          python3 -m venv .media-tools
+                          source .media-tools/bin/activate
+                      fi
+                      python -m pip install yt-dlp
+                  fi
+                  if [ "$RUNNER_OS" = "Linux" ]; then
+                      xvfb-run -a npm run test:packaged
+                  else
+                      npm run test:packaged
+                  fi
+
+            - name: Publish tested Linux artifacts
+              if: inputs.release && startsWith(matrix.target, 'linux-')
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
+                  PACKAGE_ZIP: ${{ matrix.zip }}
+              run: |
+                  VERSION=$(node -p "require('./package.json').version")
+                  base="release/${PACKAGE_ZIP%.zip}"
+                  shopt -s nullglob
+                  updates=(release/*-linux*.yml)
+                  (( ${#updates[@]} )) || { echo "Missing Linux update YAML"; exit 1; }
+                  gh release upload "v${VERSION}" "$base".{AppImage,deb,rpm,zip,AppImage.zsync} \
+                      "${updates[@]}" release/*.blockmap --clobber
+                  snapcraft upload "$base.snap" --release edge
