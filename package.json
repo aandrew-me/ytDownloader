@@ -6,7 +6,7 @@
 		"yt-dlp-wrap-plus": "^3.0.0"
 	},
 	"name": "ytdownloader",
-	"version": "4.3.1",
+	"version": "5.0.0",
 	"main": "main.js",
 	"scripts": {
 		"start": "node scripts/electron-dev.js .",
