@@ -89,12 +89,12 @@ function createYTDlpWrapInstance(binaryPath) {
 		return instance;
 	};
 	return {
-		// Let yt-dlp resolve portable, user and nested configs without downloading.
+		// Check for explicitly requested configs without downloading.
 		// Verbose output can include credentials. Never forward it to the renderer.
 		canUseBreakMatchFilters: async (args, cancellationSignal) => {
 			const { localOpts, realSignal, unsubscribe } = prepareYTDlpOptions({ shell: false }, cancellationSignal);
 			try {
-				const probe = getInstance().execPromise(["--verbose", "--help", ...args], localOpts, realSignal);
+				const probe = getInstance().execPromise(["--ignore-config", "--verbose", "--help", ...args], localOpts, realSignal);
 				let diagnostics = "";
 				probe.ytDlpProcess?.stderr?.on("data", chunk => { diagnostics += chunk; });
 				await probe;
@@ -110,7 +110,8 @@ function createYTDlpWrapInstance(binaryPath) {
 			const { localOpts, realSignal, unsubscribe } = prepareYTDlpOptions(options, cancellationSignal);
 			let proc;
 			try {
-				proc = getInstance().exec(args, localOpts, realSignal);
+				// yt-dlp otherwise treats the download destination (-P) as a config directory.
+				proc = getInstance().exec(["--ignore-config", ...args], localOpts, realSignal);
 			} catch (error) {
 				unsubscribe?.();
 				throw error;
@@ -189,7 +190,7 @@ function createYTDlpWrapInstance(binaryPath) {
 			const { localOpts, realSignal, unsubscribe } = prepareYTDlpOptions(options, cancellationSignal);
 			let promise;
 			try {
-				promise = getInstance().execPromise(args, localOpts, realSignal);
+				promise = getInstance().execPromise(["--ignore-config", ...args], localOpts, realSignal);
 			} catch (error) {
 				unsubscribe?.();
 				throw error;

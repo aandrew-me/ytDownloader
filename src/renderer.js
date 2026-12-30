@@ -906,7 +906,7 @@ class YtDownloaderApp {
 			const releaseChannel = localStorage.getItem("ytdlpChannel") || "nightly";
 			const updateProc = brewExecutable
 				? spawnFn(brewExecutable, ["upgrade", "yt-dlp"])
-				: spawnFn(executablePath, isManaged ? ["--update-to", releaseChannel] : ["--update"]);
+				: spawnFn(executablePath, ["--ignore-config", ...(isManaged ? ["--update-to", releaseChannel] : ["--update"])]);
 
 			this.updateProcessPath = executablePath;
 			const notice = $("ytDlpUpdateNotice");
@@ -4174,7 +4174,7 @@ class YtDownloaderApp {
 		const bin = this.state.ytDlpPath || "yt-dlp";
 		const binFormatted = bin.includes(" ") ? `"${bin}"` : bin;
 
-		const cleanArgs = [];
+		const cleanArgs = ["--ignore-config"];
 		for (let i = 0; i < args.length; i++) {
 			const arg = args[i];
 			if (arg === "--print-to-file") {

@@ -17,7 +17,7 @@ test.describe("yt-dlp executable validation", () => {
 				ipcRenderer: { invoke: async () => executablePath },
 				spawn: (file, args, options) => {
 					expect(file).toBe(executablePath);
-					expect(args).toEqual(["--version"]);
+					expect(args).toEqual(["--ignore-config", "--version"]);
 					expect(options.timeout).toBe(3500);
 					return child;
 				},

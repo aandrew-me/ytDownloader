@@ -772,6 +772,7 @@ test.describe("Main Page Download Tests", () => {
 		// Clipboard should contain the command
 		const copiedClipboardText = await page.evaluate(() => window.electronAPI.clipboard.readText());
 		expect(copiedClipboardText).toMatch(/yt-dlp|mock-ytdlp/);
+		expect(copiedClipboardText).toContain("--ignore-config");
 		expect(copiedClipboardText).toContain("-f");
 		expect(copiedClipboardText).toContain("dQw4w9WgXcQ");
 
@@ -1627,7 +1628,8 @@ test.describe("Main Page Download Tests", () => {
 
 	test("yt-dlp startup update uses the command for the resolved installation", async ({}, testInfo) => {
 		await page.evaluate(() => localStorage.setItem("ytdlpChannel", "stable"));
-		expect((await startMockYtDlpUpdate(page)).slice(1)).toEqual(["--update-to", "stable"]);
+		const updateArgs = await startMockYtDlpUpdate(page);
+		expect(updateArgs.slice(1)).toEqual(["--ignore-config", "--update-to", "stable"]);
 		await page.evaluate(() => window.__mockUpdateController.emitClose(0));
 
 		const externalPath = testInfo.outputPath("custom tools", "yt-dlp");
@@ -1636,7 +1638,7 @@ test.describe("Main Page Download Tests", () => {
 		expect(await startMockYtDlpUpdate(page, {
 			executablePath: externalPath,
 			isManaged: false,
-		})).toEqual([externalPath, "--update"]);
+		})).toEqual([externalPath, "--ignore-config", "--update"]);
 		await page.evaluate(() => window.__mockUpdateController.emitClose(1));
 		await expect(page.locator("#popupBox")).toBeHidden();
 
