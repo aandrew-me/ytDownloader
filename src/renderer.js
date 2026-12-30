@@ -799,7 +799,9 @@ class YtDownloaderApp {
 		}
 
 		localStorage.setItem(CONSTANTS.LOCAL_STORAGE_KEYS.YT_DLP_PATH, executablePath);
-		this._runBackgroundUpdate(executablePath, isManaged);
+		if (!(window.electronAPI.isTest && env?.YTDOWNLOADER_AUTO_UPDATES === "0")) {
+			this._runBackgroundUpdate(executablePath, isManaged);
+		}
 
 		return executablePath;
 	}

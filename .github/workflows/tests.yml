@@ -1,0 +1,23 @@
+name: Pull request tests
+on: pull_request
+
+permissions:
+    contents: read
+
+concurrency:
+    group: pr-tests-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    test:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: xvfb-run -a npm test

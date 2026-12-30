@@ -5,120 +5,39 @@ on:
     workflow_dispatch:
 
 permissions:
-    contents: write
+    contents: read
 
 jobs:
     create_draft:
+        if: github.event_name == 'push'
+        permissions:
+            contents: write
         runs-on: ubuntu-latest
         steps:
-            - name: Checkout code
-              uses: actions/checkout@v7
-
-            - name: Create Draft Release
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - name: Create or reuse draft
               env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_TOKEN: ${{ github.token }}
               run: |
-                  # Extract version directly from package.json
-                  VERSION=$(node -p "require('./package.json').version")
-
-                  # Create the draft. If it already exists (e.g., on workflow re-runs), fail gracefully without stopping the script.
-                  gh release create "v${VERSION}" --draft --title "v${VERSION}" --notes "Automated build artifacts." || echo "Draft already exists, proceeding..."
+                  tag="v$(node -p "require('./package.json').version")"
+                  if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+                      test "$draft" = true || { echo "$tag is already published"; exit 1; }
+                  else
+                      gh release create "$tag" --draft --title "$tag" --notes "Automated build artifacts."
+                  fi
 
     build_and_release:
         needs: create_draft
-        runs-on: ${{ matrix.os }}
-        env:
-            SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
-            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        strategy:
-            matrix:
-                include:
-                    - target: macos-arm64
-                      os: macos-latest
-                    - target: macos-intel
-                      os: macos-26-intel
-                    - target: linux-x64
-                      os: ubuntu-latest
-                    - target: linux-arm64
-                      os: ubuntu-24.04-arm
-                    - target: windows-x64
-                      os: windows-latest
+        permissions:
+            contents: write
+        uses: ./.github/workflows/packages.yml
+        with:
+            release: true
+        secrets:
+            SNAPCRAFT_TOKEN: ${{ secrets.SNAPCRAFT_TOKEN }}
 
-        steps:
-            - name: Checkout code
-              uses: actions/checkout@v7
-
-            - name: Install Node.js, NPM and Yarn
-              uses: actions/setup-node@v7
-              with:
-                  node-version: 24
-
-            - name: Setup LXD
-              if: startsWith(matrix.target, 'linux-')
-              uses: canonical/setup-lxd@v1
-
-            - name: Linux Build
-              if: startsWith(matrix.target, 'linux-')
-              run: |
-                  if [ "${{ matrix.target }}" = "linux-arm64" ]; then
-                      FFMPEG_ARCH="linuxarm64"
-                      NODE_ARCH="arm64"
-                      NPM_SCRIPT="gh-linux-arm64"
-                  else
-                      FFMPEG_ARCH="linux64"
-                      NODE_ARCH="x64"
-                      NPM_SCRIPT="gh-linux"
-                  fi
-                  FFMPEG_FILE="ffmpeg-n6.1-latest-${FFMPEG_ARCH}-gpl-shared-6.1-lto"
-                  sudo apt-get update
-                  sudo apt-get install -y patchelf binutils zsync
-                  sudo snap install snapcraft --classic
-                  wget "https://github.com/aandrew-me/FFmpeg-Builds-Custom/releases/download/latest/${FFMPEG_FILE}.tar.xz"
-                  NODE_ARCHIVE=$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep "linux-${NODE_ARCH}\.tar\.xz$" | awk '{print $2}')
-                  curl -fsSL "https://nodejs.org/dist/latest-v22.x/${NODE_ARCHIVE}" | tar -xJ --strip-components=2 --wildcards '*/bin/node'
-                  chmod +x node
-                  tar -xf "${FFMPEG_FILE}.tar.xz"
-                  mv "${FFMPEG_FILE}" ffmpeg
-                  chmod +x ffmpeg/bin/ffmpeg
-                  chmod +x ffmpeg/bin/ffprobe
-                  patchelf --set-rpath '$ORIGIN/../lib' ffmpeg/bin/ffmpeg
-                  patchelf --set-rpath '$ORIGIN/../lib' ffmpeg/bin/ffprobe
-                  rm "${FFMPEG_FILE}.tar.xz"
-                  npm i
-                  npm run "$NPM_SCRIPT"
-                  VERSION=$(node -p "require('./package.json').version")
-                  gh release upload "v${VERSION}" release/*.AppImage.zsync --clobber
-
-            - name: Macos Intel Build
-              if: matrix.target == 'macos-intel'
-              run: |
-                  mkdir -p ffmpeg/bin
-                  curl -L https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_amd64 -o ffmpeg/bin/ffmpeg
-                  curl -L https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffprobe_macos_amd64 -o ffmpeg/bin/ffprobe
-                  chmod +x ffmpeg/bin/ffmpeg
-                  chmod +x ffmpeg/bin/ffprobe
-                  npm i
-                  npm run gh-mac
-
-            - name: Macos Arm Build
-              if: matrix.target == 'macos-arm64'
-              run: |
-                  mkdir -p ffmpeg/bin
-                  curl -L https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_arm64 -o ffmpeg/bin/ffmpeg
-                  curl -L https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffprobe_macos_arm64 -o ffmpeg/bin/ffprobe
-                  chmod +x ffmpeg/bin/ffmpeg
-                  chmod +x ffmpeg/bin/ffprobe
-                  npm i
-                  npm run gh-mac
-
-            - name: Windows x64 Build
-              if: matrix.target == 'windows-x64'
-              shell: powershell
-              run: |
-                  curl.exe -fsSL "https://nodejs.org/dist/latest-v22.x/win-x64/node.exe" -o node.exe
-                  curl.exe -fsSL "https://github.com/aandrew-me/FFmpeg-Builds-Custom/releases/download/latest/ffmpeg-n6.1-latest-win64-gpl-shared-6.1-lto.zip" -o ffmpeg_win64.zip
-                  Expand-Archive -Path ffmpeg_win64.zip -DestinationPath .
-                  Move-Item -Path .\ffmpeg-n6.1-latest-win64-gpl-shared-6.1-lto -Destination .\ffmpeg
-                  Remove-Item -Path ffmpeg_win64.zip
-                  npm i
-                  npm run gh-windows
+    check_package:
+        if: github.event_name == 'workflow_dispatch'
+        uses: ./.github/workflows/packages.yml

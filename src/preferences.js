@@ -1216,7 +1216,7 @@ function initDependenciesTab() {
 
 	const notFoundText = () => (window.i18n ? window.i18n.__("notFound") : "Not found");
 	const bundledText = () => (window.i18n ? window.i18n.__("bundled") : "Bundled");
-	const isTestMode = window.electronAPI && window.electronAPI.isTest;
+	const isTestMode = window.electronAPI?.isTest && window.__mockYtDlp;
 
 	function setDependencyPath(el, path) {
 		if (!el) return;
