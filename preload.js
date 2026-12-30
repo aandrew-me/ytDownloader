@@ -222,10 +222,15 @@ const YTDlpWrapBridge = {
 		),
 };
 
-const spawnWrapper = (command, args = [], options = {}) => {
+function spawnTracked(command, args, options) {
 	const safeOpts = { ...options, cwd: getSafeCwd(options?.cwd) };
 	const child = spawn(command, args, safeOpts);
 	trackChild(child);
+	return child;
+}
+
+const spawnWrapper = (command, args = [], options = {}) => {
+	const child = spawnTracked(command, args, options);
 	const childWrapper = {
 		stdout: {
 			on: (event, cb) => {
@@ -282,6 +287,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		remove: (id) => ipcRenderer.invoke("subscriptions:remove", id),
 		check: (id) => ipcRenderer.invoke("subscriptions:check", id),
 		scan: (id) => ipcRenderer.invoke("subscriptions:scan", id),
+		discardScan: (id) => ipcRenderer.invoke("subscriptions:discardScan", id),
 		backfill: (id, videoIds) => ipcRenderer.invoke("subscriptions:backfill", id, videoIds),
 		exportBackup: () => ipcRenderer.invoke("subscriptions:export-backup"),
 		importBackup: () => ipcRenderer.invoke("subscriptions:import-backup"),
@@ -456,7 +462,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	exec: (command, options, callback) => exec(command, options, callback),
 	execSync: (command, options) => execSync(command, { encoding: "utf-8", ...options }),
 	si: {
-		graphics: async () => ({ controllers: await require("systeminformation").gpu() }),
+		graphics: async () => {
+			const controllers = await ipcRenderer.invoke("get-gpu-controllers");
+			return { controllers: controllers ?? await require("./src/gpu-fallback.cjs")(spawnTracked) };
+		},
 	},
 	crypto: {
 		randomUUID: () => crypto.randomUUID(),

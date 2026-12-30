@@ -1,4 +1,6 @@
 const { test, expect } = require("@playwright/test");
+const { EventEmitter } = require("node:events");
+const { PassThrough } = require("node:stream");
 const { launchApp } = require("./helpers/electronApp");
 
 test("secondary views initialize on demand and dependency results survive navigation", async () => {
@@ -118,6 +120,166 @@ test("large playlists preserve choices and progress across scroll and navigation
 		await expect(page.locator(".selective-item-card")).toHaveCount(0);
 		await page.evaluate(() => window.switchView("view-playlist"));
 		await expect(page.locator("#sel_res_0")).toHaveValue("720");
+	} finally {
+		await app.close();
+	}
+});
+
+test("subscription scans page rows and keep selections across navigation", async () => {
+	const { app, page } = await launchApp();
+	try {
+		await app.evaluate(({ ipcMain }) => {
+			ipcMain.removeHandler("subscriptions:list");
+			ipcMain.removeHandler("subscriptions:scan");
+			ipcMain.removeHandler("subscriptions:discardScan");
+			let discarded;
+			ipcMain.handle("subscriptions:discardScan", (_, id) => { discarded = id; });
+			ipcMain.handle("subscriptions:list", () => [{ id: "channel", name: "Channel", enabled: true, discarded }]);
+			ipcMain.handle("subscriptions:scan", () => Array.from({ length: 2001 }, (_, i) => ({
+				id: String(i), title: "Video " + i, url: "https://example.com/" + i,
+			})));
+		});
+		await page.evaluate(() => window.switchView("view-subscriptions"));
+		await page.click('[data-action="scan"]');
+		const rows = page.locator(".subs-scan-checkbox");
+		await expect(rows).toHaveCount(50);
+		await rows.first().check();
+		await page.locator('[data-action="scan-page"]').last().click();
+		await expect(rows).toHaveCount(1);
+		await rows.first().check();
+		await page.evaluate(() => window.switchView("view-home"));
+		await expect(page.locator("#subsList *")).toHaveCount(0);
+		await page.evaluate(() => window.switchView("view-subscriptions"));
+		await expect(rows.first()).toBeChecked();
+		await expect(rows.first()).toHaveAttribute("data-video-index", "2000");
+		await page.locator('[data-action="scan-page"]').first().click();
+		await expect(rows.first()).toBeChecked();
+		await expect(page.locator("[data-scan-count]")).toHaveText(/^2 /);
+		await page.click('[data-action="close-scan"]');
+		await expect(rows).toHaveCount(0);
+		expect(await page.evaluate(async () => (await window.electronAPI.subscriptions.list())[0].discarded)).toBe("channel");
+	} finally {
+		await app.close();
+	}
+});
+
+test("hidden search results release DOM and restore on return", async () => {
+	const { app, page } = await launchApp({ locale: "en" });
+	try {
+		await page.evaluate(() => {
+			window.__mockSearch = Array.from({ length: 12 }, (_, i) => ({
+				id: "video" + i, title: "Trail " + i, view_count: 1000, upload_date: "20260403",
+			}));
+		});
+		await page.click("#searchWin");
+		await page.fill("#searchQuery", "trails");
+		await page.click("#searchBtn");
+		const rows = page.locator(".searchResultItem");
+		await expect(rows).toHaveCount(12);
+		const scroll = page.locator("#searchScroll");
+		await scroll.evaluate(el => { el.scrollTop = 100; });
+		await page.click("#searchWin");
+		expect(await scroll.evaluate(el => el.scrollTop)).toBe(100);
+		await page.evaluate(() => window.switchView("view-home"));
+		await expect(rows).toHaveCount(0);
+		await page.evaluate(() => window.switchView("view-search"));
+		await expect(rows).toHaveCount(12);
+		expect(await scroll.evaluate(el => el.scrollTop)).toBe(100);
+		await page.evaluate(() => { window.__mockSearch = []; });
+		await page.fill("#searchQuery", "no matches");
+		await page.click("#searchBtn");
+		const hint = page.locator("#searchResults .searchHint");
+		await expect(hint).toHaveText("No results found.");
+		await page.evaluate(() => window.switchView("view-home"));
+		await page.evaluate(() => window.switchView("view-search"));
+		await expect(hint).toHaveText("No results found.");
+	} finally {
+		await app.close();
+	}
+});
+
+test("GPU capability lookup returns controller vendor and model", async () => {
+	const { app, page } = await launchApp();
+	try {
+		const result = await page.evaluate(() => window.electronAPI.si.graphics());
+		expect(Array.isArray(result.controllers)).toBe(true);
+		for (const controller of result.controllers) {
+			expect(typeof controller.vendor).toBe("string");
+			expect(typeof controller.model).toBe("string");
+		}
+		await app.evaluate(({ app }) => {
+			app.getGPUInfo = async () => ({ gpuDevice: [
+				{ vendorId: 0x10de }, { vendorId: 0x8086 }, { vendorId: 0x1002 },
+			] });
+		});
+		const devices = await page.evaluate(() => window.electronAPI.si.graphics());
+		expect(devices.controllers.map(device => device.vendor)).toEqual(["NVIDIA", "Intel", "Advanced Micro Devices"]);
+	} finally {
+		await app.close();
+	}
+});
+
+test("GPU fallback reads Linux DRM vendors and macOS display models without Chromium", async () => {
+	const fallback = require("../src/gpu-fallback.cjs");
+	const linux = await fallback(null, "linux", {
+		readdir: async () => ["card0", "card0-HDMI-A-1", "card1"],
+		readFile: async path => path.includes("card0/") ? "0x1002\n" : "0x10de\n",
+	});
+	expect(linux.map(device => device.vendor)).toEqual(["Advanced Micro Devices", "NVIDIA"]);
+	const mac = await fallback(() => {
+		const child = new EventEmitter();
+		child.stdout = new PassThrough();
+		queueMicrotask(() => {
+			child.stdout.end(JSON.stringify({ SPDisplaysDataType: [{ sppci_model: "Apple M2" }] }));
+			child.emit("close", 0);
+		});
+		return child;
+	}, "darwin");
+	expect(mac[0]).toEqual({ vendor: "Apple", model: "Apple M2" });
+	expect(await fallback(() => { throw new Error("unavailable"); }, "darwin")).toEqual([]);
+});
+
+test("Windows GPU fallback recognizes Radeon and preserves split UTF-8 names", async () => {
+	const fallback = require("../src/gpu-fallback.cjs");
+	const devices = await fallback(() => {
+		const child = new EventEmitter();
+		child.stdout = new PassThrough();
+		queueMicrotask(() => {
+			const bytes = Buffer.from("Radeon™ RX 6800\r\nIntel Arc\r\nNVIDIA RTX\r\n");
+			child.stdout.write(bytes.subarray(0, 7));
+			child.stdout.end(bytes.subarray(7));
+			child.emit("close", 0);
+		});
+		return child;
+	}, "win32");
+	expect(devices).toEqual([
+		{ vendor: "Advanced Micro Devices", model: "Radeon™ RX 6800" },
+		{ vendor: "Intel", model: "Intel Arc" },
+		{ vendor: "NVIDIA", model: "NVIDIA RTX" },
+	]);
+});
+
+test("opaque surfaces and thumbnail badges avoid backdrop-filter compositing", async () => {
+	const { app, page } = await launchApp();
+	try {
+		const filters = await page.evaluate(() => {
+			const selectors = [".sidebar", "#loadingWrapper", ".modern-loading-wrapper", ".proxy-card", ".dep-card", ".openThumbBtn", ".itemType", ".playlist-type-badge"];
+			const host = document.createElement("div");
+			host.innerHTML = selectors.map((selector) => selector.startsWith("#")
+				? `<div id="${selector.slice(1)}"></div>`
+				: `<div class="${selector.slice(1)}"></div>`).join("");
+			document.body.append(host);
+			return [...host.children].map((el) => getComputedStyle(el).backdropFilter);
+		});
+		expect(filters).toEqual(Array(8).fill("none"));
+		const closedSelect = await page.evaluate(() => {
+			const el = document.createElement("div");
+			el.className = "ss-content";
+			document.body.append(el);
+			const style = getComputedStyle(el);
+			return { transform: style.transform, transition: style.transitionProperty };
+		});
+		expect(closedSelect).toEqual({ transform: "none", transition: "none" });
 	} finally {
 		await app.close();
 	}

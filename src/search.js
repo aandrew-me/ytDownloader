@@ -50,6 +50,7 @@ function matchesDuration(item, filter) {
 export function initSearch(fetchPage, download) {
 	const input = $("searchQuery");
 	const scroll = $("searchScroll");
+	const view = $("view-search");
 	const results = $("searchResults");
 	const recent = $("searchRecent");
 	const duration = $("searchDuration");
@@ -58,12 +59,13 @@ export function initSearch(fetchPage, download) {
 	const menu = $("searchMenu");
 	let views, dates;
 	let moreLabel = "searchLoadMore";
-	let entries = [];
+	let entries = null; // An empty array represents a completed search with no matches.
 	let history = [];
 	let query = "";
 	let offset = 0;
 	let request = 0;
 	let selectedUrl;
+	let savedScroll = 0;
 
 	const reset = action("", "M6 6l12 12M18 6 6 18", () => {
 		input.value = "";
@@ -161,6 +163,7 @@ export function initSearch(fetchPage, download) {
 	}
 
 	function render(resetScroll = true) {
+		if (!entries) return;
 		const shown = entries.filter(item => matchesDuration(item, duration.value));
 		if (order.value === "views") shown.sort((a, b) => (b.view_count ?? -1) - (a.view_count ?? -1));
 		if (order.value === "date") shown.sort((a, b) => published(b) - published(a));
@@ -169,6 +172,11 @@ export function initSearch(fetchPage, download) {
 		order.querySelector('[value="views"]').disabled = !entries.some(item => Number.isFinite(item.view_count));
 		const count = duration.value === "all" ? entries.length : shown.length + " / " + entries.length;
 		$("searchCount").textContent = t("searchResultsLabel") + " · " + count;
+		if (!view.classList.contains("active")) {
+			results.replaceChildren();
+			if (resetScroll) savedScroll = 0;
+			return;
+		}
 		results.replaceChildren(...shown.map(resultRow));
 		if (!shown.length) results.append(element("p", "searchHint", t("noResultsFound")));
 		if (resetScroll) scroll.scrollTop = 0;
@@ -181,7 +189,7 @@ export function initSearch(fetchPage, download) {
 		if (!append) {
 			reset.hidden = !input.value;
 			query = term;
-			entries = [];
+			entries = null;
 			offset = 0;
 			duration.value = "all";
 			order.value = "relevance";
@@ -201,6 +209,7 @@ export function initSearch(fetchPage, download) {
 			const page = await fetchPage(query, offset + 1, offset + PAGE_SIZE);
 			if (id !== request) return;
 			offset += page.length;
+			entries ??= [];
 			const seen = new Set(entries.map(item => item.url));
 			for (const item of page) {
 				const url = item.id ? "https://www.youtube.com/watch?v=" + encodeURIComponent(item.id) : item.url;
@@ -244,7 +253,16 @@ export function initSearch(fetchPage, download) {
 		showPopup(t(copied ? "urlCopiedToClipboard" : "tryAgain"), !copied);
 	};
 	scroll.addEventListener("scroll", () => menu.hidePopover());
-	$("view-search").addEventListener("view-hidden", () => menu.hidePopover());
+	view.addEventListener("view-hidden", () => {
+		menu.hidePopover();
+		savedScroll = scroll.scrollTop;
+		results.replaceChildren();
+	});
+	view.addEventListener("view-shown", () => {
+		if (!entries || results.hasChildNodes()) return;
+		render(false);
+		scroll.scrollTop = savedScroll;
+	});
 	function refreshTranslations() {
 		views = new Intl.NumberFormat(window.i18n.locale, {notation: "compact"});
 		dates = new Intl.DateTimeFormat(window.i18n.locale, {timeZone: "UTC"});

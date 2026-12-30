@@ -90,6 +90,20 @@ test.describe("Main Page Download Tests", () => {
 		await expect(page.locator("#advancedAudioToggle")).toHaveAttribute("aria-expanded", "true");
 	});
 
+	test("More options opens and closes after changing video format", async () => {
+		await page.evaluate(() => window.app.getInfo(window.__mockMetadata.url));
+		await waitForInfoPanel(page);
+		await page.locator("#videoFormatSelectContainer .ss-main").click();
+		await page.locator(".ss-option").filter({ hasText: "720p" }).first().click();
+		const toggle = page.locator("#advancedVideoToggle");
+		await toggle.click();
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		await expect(page.locator("#advanced")).toBeVisible();
+		await toggle.click();
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		await expect(page.locator("#advanced")).toBeHidden();
+	});
+
 	test("More options tracks overrides and restores defaults", async () => {
 		await page.evaluate(() => {
 			window.__mockMetadata.duration = 245;
@@ -104,9 +118,10 @@ test.describe("Main Page Download Tests", () => {
 		const count = toggle.locator(".option-count");
 		await toggle.click();
 		await expect(page.locator("#selectedRangeDuration")).toHaveText("04:05");
-		const startTime = await page.locator("#min-time").boundingBox();
-		const slider = await page.locator("#min-slider").boundingBox();
-		const endTime = await page.locator("#max-time").boundingBox();
+		// Read all three positions in the same frame while the panel expands.
+		const [startTime, slider, endTime] = await page.evaluate(() =>
+			["min-time", "min-slider", "max-time"].map(id => document.getElementById(id).getBoundingClientRect().toJSON())
+		);
 		expect(startTime.x + startTime.width).toBeLessThan(slider.x);
 		expect(endTime.x).toBeGreaterThan(slider.x + slider.width);
 		expect(endTime.y).toBe(startTime.y);

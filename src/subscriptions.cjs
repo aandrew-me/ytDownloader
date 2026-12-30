@@ -1016,7 +1016,17 @@ class Subscriptions {
 				return this._snapshot(subscription);
 			}
 
-			this._cachedListings.set(subscription.id, listing.entries);
+			const cached = this._cachedListings.get(subscription.id);
+			if (cached) {
+				// Keep scan order, dropping expired entries without adding new uploads.
+				const refreshed = new Map(cached.map(entry => [entry.id, null]));
+				for (const entry of listing.entries) {
+					if (refreshed.has(entry.id)) refreshed.set(entry.id, entry);
+				}
+				const remaining = [...refreshed.values()].filter(Boolean);
+				if (remaining.length) this._cachedListings.set(subscription.id, remaining);
+				else this.discardScan(subscription.id);
+			}
 
 			if (subscription.pending.some((entry) => entry.unverified)) {
 				await this._verifyRestoredEntries(subscription, operation, listing.entries);
@@ -1271,15 +1281,14 @@ class Subscriptions {
 
 			if (!this._isOperationActive(subscription, operation)) return [];
 
-			this._cachedListings.set(subscription.id, listing.entries);
-			const missingEntries = listing.entries
-				.filter((entry) => !existingIds.has(entry.id))
-				.map((entry) => ({ ...entry }));
+			const missingEntries = listing.entries.filter((entry) => !existingIds.has(entry.id));
+			if (missingEntries.length) this._cachedListings.set(subscription.id, missingEntries);
+			else this.discardScan(subscription.id);
 			subscription.status = "idle";
 			subscription.error = null;
 			this._notify();
 
-			return missingEntries;
+			return missingEntries.map((entry) => ({ ...entry }));
 		} catch (error) {
 			if (!this._isOperationActive(subscription, operation)) {
 				throw abortError();
@@ -1310,10 +1319,12 @@ class Subscriptions {
 		let selectionSaved = false;
 
 		try {
-			const cachedEntries = this._cachedListings.get(subscription.id) || [];
-			let entriesById = new Map(cachedEntries.map((entry) => [entry.id, entry]));
+			const entriesById = new Map();
+			for (const entry of this._cachedListings.get(subscription.id) || []) {
+				if (selectedIds.has(entry.id)) entriesById.set(entry.id, entry);
+			}
 
-			if ([...selectedIds].some((id) => !entriesById.has(id))) {
+			if (entriesById.size !== selectedIds.size) {
 				subscription.status = "scanning";
 				subscription.error = null;
 				this._notify();
@@ -1324,10 +1335,10 @@ class Subscriptions {
 				}
 
 				const listing = normalizeListing(rawListing);
-				this._cachedListings.set(subscription.id, listing.entries);
-				entriesById = new Map(
-					listing.entries.map((entry) => [entry.id, entry])
-				);
+				entriesById.clear();
+				for (const entry of listing.entries) {
+					if (selectedIds.has(entry.id)) entriesById.set(entry.id, entry);
+				}
 			}
 
 			const selectedEntries = [];
@@ -1387,6 +1398,7 @@ class Subscriptions {
 					commit: () => {
 						Object.assign(subscription, tracking);
 						selectionSaved = true;
+						this.discardScan(subscription.id);
 					},
 				};
 			});
@@ -1808,6 +1820,10 @@ class Subscriptions {
 			() => this._runForJob(id, epoch, (subscription) => this._scanForMissing(subscription)),
 			epoch
 		);
+	}
+
+	discardScan(id) {
+		this._cachedListings.delete(id);
 	}
 
 	async backfill(id, videoIds) {

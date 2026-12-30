@@ -651,6 +651,9 @@ test.describe("Subscriptions", () => {
 
 		const missing = await manager.scan(created.id);
 		expect(missing.map((entry) => entry.id)).toEqual([B]);
+		expect(manager._cachedListings.get(created.id)).toEqual(missing);
+		manager.discardScan(created.id);
+		expect(manager._cachedListings.has(created.id)).toBe(false);
 		expect(fs.readFileSync(h.filePath, "utf8")).toBe(storedBefore);
 		const after = (await manager.list())[0];
 		expect(after).toEqual(before);
@@ -667,6 +670,33 @@ test.describe("Subscriptions", () => {
 		const again = await manager.scan(created.id);
 		expect(again.map((entry) => entry.id)).toEqual([A, B]);
 		h.cleanup();
+	});
+
+	test("checks refresh only open scan results before backfill", async () => {
+		const h = createHarness();
+		const manager = h.make();
+		try {
+			const url = "https://vimeo.com/1234?token=old";
+			const entry = { id: sourceEntryId("1234", url), title: "Old", url };
+			const removed = VIDEO(makeId("A"));
+			h.state.entries = [entry, removed];
+			const { id } = await manager.create({ url: "https://vimeo.com/channels/example", directory: h.media });
+			await manager.check(id);
+			await manager.scan(id);
+			await manager.update(id, { enabled: false });
+			const refreshed = { ...entry, title: "Updated", url: "https://vimeo.com/1234?token=new" };
+			h.state.entries = [refreshed, VIDEO(makeId("B"))];
+			await manager.check(id);
+			expect(manager._cachedListings.get(id)).toEqual([refreshed]);
+			await expect(manager.backfill(id, [removed.id])).rejects.toThrow("Video not found in latest source listing");
+			expect(h.state.downloadCalls).toHaveLength(0);
+			await manager.backfill(id, [entry.id]);
+			expect(h.state.downloadCalls[0].entry).toMatchObject(refreshed);
+			await manager.check(id);
+			expect(manager._cachedListings.has(id)).toBe(false);
+		} finally {
+			await manager.stop().finally(h.cleanup);
+		}
 	});
 
 	test("backfill downloads explicitly selected scan results even while paused and dedups", async () => {
@@ -693,6 +723,7 @@ test.describe("Subscriptions", () => {
 			expect(h.state.downloadCalls).toHaveLength(0);
 
 			const backfilled = await manager.backfill(created.id, [A]);
+			expect(manager._cachedListings.has(created.id)).toBe(false);
 			expect(backfilled.status).toBe("idle");
 			expect(h.state.downloadCalls.map((call) => call.entry.id)).toEqual([A]);
 			expect(backfilled.pendingCount).toBe(1);

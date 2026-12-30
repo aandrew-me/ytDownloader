@@ -188,6 +188,7 @@ app.on("window-all-closed", () => {
  * and setting up handlers.
  */
 async function initialize() {
+	session.defaultSession.setSpellCheckerEnabled(false);
 	await loadTranslations();
 
 	const browserCookies = await require("./src/browser.cjs").setupBrowser(USER_DATA_PATH, () => appState.mainWindow);
@@ -243,6 +244,7 @@ function createWindow() {
 			sandbox: false,
 			preload: path.join(__dirname, "preload.js"),
 			spellcheck: false,
+			enableWebSQL: false,
 		},
 	});
 
@@ -313,6 +315,8 @@ function createSecondaryWindow(file) {
 			contextIsolation: true,
 			sandbox: false,
 			preload: path.join(__dirname, "preload.js"),
+			spellcheck: false,
+			enableWebSQL: false,
 		},
 		width: 900,
 		height: 640,
@@ -468,7 +472,7 @@ function registerSubscriptionHandlers() {
 		});
 		return schedulerStart;
 	});
-	for (const action of ["list", "create", "update", "remove", "check", "scan", "backfill"]) {
+	for (const action of ["list", "create", "update", "remove", "check", "scan", "discardScan", "backfill"]) {
 		handle(action, (...args) => subscriptions[action](...args));
 	}
 	const jsonFilters = [{ name: "JSON", extensions: ["json"] }];
@@ -892,6 +896,23 @@ function registerIpcHandlers() {
 
 	ipcMain.handle("get-system-locale", async (_event) => {
 		return isTestEnv ? "en" : app.getSystemLocale();
+	});
+
+	ipcMain.handle("get-gpu-controllers", async () => {
+		try {
+			const info = await app.getGPUInfo("basic");
+			// Chromium can report PCI vendor IDs without device names.
+			const vendors = { 0x10de: "NVIDIA", 0x8086: "Intel", 0x1002: "Advanced Micro Devices" };
+			const controllers = (info.gpuDevice || []).map((device) => ({
+				vendor: vendors[device.vendorId] || String(device.vendorString || device.deviceString || ""),
+				model: String(device.deviceString || ""),
+			}));
+			return controllers.some(({ vendor, model }) => /nvidia|intel|amd|advanced micro devices|apple/i.test(`${vendor} ${model}`))
+				? controllers : null;
+		} catch {
+			// Ask the preload bridge to enumerate devices independently of Chromium.
+			return null;
+		}
 	});
 
 	ipcMain.handle("get-translation", (_event, locale) => {

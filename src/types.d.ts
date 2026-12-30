@@ -133,6 +133,7 @@ interface ElectronAPI {
         remove(id: string): Promise<void>;
         check(id: string): Promise<void>;
         scan(id: string): Promise<{ id: string; title: string; url: string }[]>;
+        discardScan(id: string): Promise<void>;
         backfill(id: string, videoIds: string[]): Promise<void>;
         exportBackup(): Promise<boolean>;
         importBackup(): Promise<{ imported: number; skipped: number } | null>;

@@ -72,7 +72,9 @@ export function initCompressorGPU() {
 				const gpuModel = (gpu.model || "").toLowerCase();
 				let selector = null;
 
-				if (gpuName.includes("nvidia") || gpuModel.includes("nvidia")) {
+				if (platform === "darwin") {
+					selector = selectorMap.videotoolbox;
+				} else if (gpuName.includes("nvidia") || gpuModel.includes("nvidia")) {
 					selector = selectorMap.nvidia;
 				} else if (
 					gpuName.includes("advanced micro devices") ||
@@ -81,8 +83,6 @@ export function initCompressorGPU() {
 					selector = selectorMap.amf;
 				} else if (gpuName.includes("intel")) {
 					selector = selectorMap.qsv;
-				} else if (platform === "darwin") {
-					selector = selectorMap.videotoolbox;
 				}
 
 				if (selector) {
