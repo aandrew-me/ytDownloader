@@ -4,6 +4,15 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
+// Match Chrome's reduced desktop UA without exposing the app or Electron version.
+function chromeUserAgent() {
+	const platform = process.platform === "win32" ? "Windows NT 10.0; Win64; x64"
+		: process.platform === "darwin" ? "Macintosh; Intel Mac OS X 10_15_7"
+		: "X11; Linux x86_64";
+	const major = process.versions.chrome.split(".")[0];
+	return `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+}
+
 function webUrl(value) {
 	const url = URL.parse(value);
 	return url && ["https:", "http:"].includes(url.protocol) && !url.username && !url.password
@@ -41,8 +50,14 @@ async function setupBrowser(userData, getWindow) {
 	function getProfile() {
 		if (profile) return profile;
 		profile = session.fromPartition("persist:browser");
+		profile.setUserAgent(chromeUserAgent());
+		profile.registerPreloadScript({ type: "frame", filePath: path.join(__dirname, "player-buffers.cjs") });
 		profile.setPermissionCheckHandler(() => false);
 		profile.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
+		profile.webRequest.onBeforeSendHeaders(require("./media-transfer.cjs").applyPlayerHeaders);
+		profile.webRequest.onSendHeaders(media.rememberHeaders);
+		profile.webRequest.onResponseStarted(media.observe);
+		profile.webRequest.onCompleted(media.completed);
 		profile.on("will-download", event => event.preventDefault());
 		return profile;
 	}
@@ -83,19 +98,64 @@ async function setupBrowser(userData, getWindow) {
 		}
 	}
 
-	let view;
+	let view, hidden = false;
+	function syncAudio() {
+		view?.webContents.setAudioMuted(hidden || media.playing());
+	}
+	const media = require("./browser-media.cjs").createMedia(getProfile, () => view?.webContents, (event, data) => {
+		const win = getWindow();
+		if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(event, data);
+	}, syncAudio);
 	let dispose;
 	// Keep only URLs, titles and the current position when releasing a guest.
 	// Chromium's serialized pageState can include form values.
 	let savedHistory;
 	let closing;
+	// Attempts and downloads outlive a suspended guest, but never their app document.
+	let owner;
+	function trackOwner(contents) {
+		if (owner === contents) return;
+		owner = contents;
+		function onNavigation({ isMainFrame, isSameDocument }) {
+			if (isMainFrame && !isSameDocument) unload();
+		}
+		function unload() {
+			contents.off("did-start-navigation", onNavigation);
+			contents.off("destroyed", unload);
+			contents.off("render-process-gone", unload);
+			owner = null;
+			void media.clear();
+		}
+		contents.on("did-start-navigation", onNavigation);
+		contents.once("destroyed", unload);
+		contents.once("render-process-gone", unload);
+	}
 
 	function create(win) {
 		const guest = new WebContentsView({ webPreferences: {
 			session: getProfile(), sandbox: true, contextIsolation: true, nodeIntegration: false,
 			webSecurity: true, disableDialogs: true,
+			preload: path.join(__dirname, "browser-links.cjs"),
 		} });
 		const contents = guest.webContents;
+		media.watch(contents);
+		// A player can update its playhead in the URL without loading a new video.
+		let pageKey;
+		function mediaPageKey(value) {
+			const url = URL.parse(value);
+			if (!url) return value;
+			if (/^#(?:t|time|start)=[^&]*$/i.test(url.hash)) url.hash = "";
+			for (const name of ["t", "time", "start"]) url.searchParams.delete(name);
+			return url.href;
+		}
+		contents.on("did-start-navigation", ({ isMainFrame, isSameDocument, url }) => {
+			if (!isMainFrame || guest !== view) return;
+			const next = mediaPageKey(url);
+			if (!isSameDocument || next !== pageKey) media.reset();
+			pageKey = next;
+		});
+		contents.on("did-navigate", () => { pageKey = mediaPageKey(contents.getURL()); });
+		contents.on("media-started-playing", media.markPlaying);
 		const history = contents.navigationHistory;
 		const update = (failed = false) => {
 			if (guest !== view || win.isDestroyed()) return;
@@ -104,15 +164,8 @@ async function setupBrowser(userData, getWindow) {
 				back: history.canGoBack(), forward: history.canGoForward(), failed,
 			});
 		};
-		const navigate = url => {
-			if (webUrl(url)) contents.loadURL(url).catch(error => {
-				if (error.code !== "ERR_ABORTED") update(true);
-			});
-		};
-		contents.setWindowOpenHandler(({url}) => {
-			setImmediate(() => { if (view === guest) navigate(url); });
-			return { action: "deny" };
-		});
+		// A player click can also trigger a scripted popup. Never replay it as navigation.
+		contents.setWindowOpenHandler(() => ({ action: "deny" }));
 		for (const event of ["will-navigate", "will-redirect"]) {
 			contents.on(event, e => { if (!webUrl(e.url)) e.preventDefault(); });
 		}
@@ -128,6 +181,8 @@ async function setupBrowser(userData, getWindow) {
 				win.contentView.removeChildView(guest);
 			}
 			view = null;
+			media.stopWatching();
+			media.reset();
 			dispose = null;
 			if (!contents.isDestroyed()) contents.close();
 		};
@@ -143,6 +198,8 @@ async function setupBrowser(userData, getWindow) {
 		const win = getWindow();
 		if (!win || win.isDestroyed() || event.sender !== win.webContents ||
 			event.senderFrame !== win.webContents.mainFrame) throw new Error("Invalid browser request");
+		if (action === "mediaSnapshot") trackOwner(event.sender);
+		if (action.startsWith("media")) return media.request(action, arg);
 		if (action === "initializeImports") return imported.initialize(arg);
 		if (action === "readImports") return imported.read();
 		if (action === "saveImports") return imported.write(arg);
@@ -150,10 +207,12 @@ async function setupBrowser(userData, getWindow) {
 		if (action === "export") return exportCookies(arg);
 		if (action === "release") return release(arg);
 		if (action === "hide") {
-			view?.webContents.setAudioMuted(true);
+			hidden = true;
+			syncAudio();
 			return view?.setVisible(false);
 		}
 		if (closing) await closing;
+		if (action === "suspend" && media.playing()) return "playing";
 		if (action === "home" || action === "suspend") {
 			if (!view) return false;
 			const history = view.webContents.navigationHistory;
@@ -168,6 +227,8 @@ async function setupBrowser(userData, getWindow) {
 			}
 			savedHistory = entries.length ? { entries, index } : null;
 			view.setVisible(false);
+			// Worker cleanup needs its own Chromium debugger session.
+			media.stopWatching();
 			closing = stopSiteWorkers(view.webContents).finally(() => {
 				dispose?.();
 				closing = null;
@@ -176,6 +237,7 @@ async function setupBrowser(userData, getWindow) {
 			return !!savedHistory;
 		}
 		if (action === "clear") {
+			await media.clear();
 			savedHistory = null;
 			dispose?.();
 			await Promise.all([getProfile().clearData(), getProfile().clearAuthCache()]);
@@ -187,7 +249,8 @@ async function setupBrowser(userData, getWindow) {
 			const scale = win.webContents.getZoomFactor();
 			const [x, y, width, height] = arg.map(n => Math.round(n * scale));
 			view.setBounds({ x, y, width, height });
-			view.webContents.setAudioMuted(false);
+			hidden = false;
+			syncAudio();
 			view.setVisible(true);
 			return;
 		}
@@ -221,7 +284,7 @@ async function setupBrowser(userData, getWindow) {
 				}
 		}
 	});
-	return { exportCookies, release };
+	return { exportCookies, release, stopMedia: media.clear };
 }
 
 module.exports = { setupBrowser };

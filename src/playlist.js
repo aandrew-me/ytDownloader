@@ -1,6 +1,6 @@
 import { browserRunner } from "./browser.js";
 import { thumbnailArgs, startMediaDownload } from "./thumbnail.js";
-import { getId, formatTime, escapeHtml, buildCodecFilter, isAutoScrollEnabled, setAutoScrollEnabled, scrollItemIntoView, parseCustomArgs, filterPlaylistArgs, bridgeAbortSignal } from "./utils.js";
+import { notifyDownload, getId, formatTime, escapeHtml, buildCodecFilter, isAutoScrollEnabled, setAutoScrollEnabled, scrollItemIntoView, parseCustomArgs, filterPlaylistArgs, bridgeAbortSignal } from "./utils.js";
 import { clearError, explainError, showError, showInputError } from "./errors.js";
 
 const {
@@ -1123,11 +1123,7 @@ const playlistDownloader = {
 		if (this.ui.selectiveStopBtn) this.ui.selectiveStopBtn.style.display = "none";
 
 		if (!this.selectiveState.isCancelled && this.selectiveState.completedCount === totalSelected) {
-			const notify = new Notification("ytDownloader", {
-				body: window.i18n ? window.i18n.__("playlistDownloaded") : "Playlist download finished",
-				icon: "../assets/images/icon.png",
-			});
-			notify.onclick = () => this.openDownloadsFolder();
+			notifyDownload(window.i18n.__("playlistDownloaded"), "../assets/images/icon.png", () => this.openDownloadsFolder());
 		}
 	},
 
@@ -1867,14 +1863,7 @@ const playlistDownloader = {
 		if (this.ui.pasteLinkBtn) this.ui.pasteLinkBtn.style.display = "inline-block";
 		if (this.ui.openDownloadsBtn) this.ui.openDownloadsBtn.style.display = "inline-block";
 
-		const notify = new Notification("ytDownloader", {
-			body: window.i18n
-				? window.i18n.__("playlistDownloaded")
-				: "Playlist download finished",
-			icon: "../assets/images/icon.png",
-		});
-
-		notify.onclick = () => this.openDownloadsFolder();
+		notifyDownload(window.i18n.__("playlistDownloaded"), "../assets/images/icon.png", () => this.openDownloadsFolder());
 		this._updateEmptyStateUI();
 	},
 

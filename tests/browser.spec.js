@@ -3,6 +3,43 @@ const { createServer } = require("node:http");
 const { existsSync } = require("node:fs");
 const { launchApp } = require("./helpers/electronApp");
 
+test("browser download uses the snapshot URL when browser state changes", async () => {
+	const server = createServer((_req, res) => res.end("<title>Watch</title>"));
+	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+	const url = "http://127.0.0.1:" + server.address().port + "/watch?v=123&token=secret";
+	const nextUrl = new URL("/next", url).href;
+	const { app, page } = await launchApp();
+	try {
+		await page.click("#browserWin");
+		await page.fill("#browserAddress", url);
+		await page.press("#browserAddress", "Enter");
+		await expect(page.locator("#browserDownload")).toBeEnabled();
+		await page.evaluate(() => {
+			window.app.getInfo = (url, _fromPaste, _source, attempt) => {
+				window.capturedDownload = { url, pageUrl: attempt.pageUrl };
+			};
+		});
+		await app.evaluate(({ webContents, BrowserWindow }, { url, nextUrl }) => {
+			const guest = webContents.getAllWebContents().find(contents => contents.getURL() === url);
+			const owner = BrowserWindow.getAllWindows()[0].webContents;
+			const readPlayers = guest.executeJavaScriptInIsolatedWorld.bind(guest);
+			guest.executeJavaScriptInIsolatedWorld = async (...args) => {
+				// Deliver an address update while the snapshot response is pending.
+				owner.send("browser-state", { url: nextUrl });
+				return readPlayers(...args);
+			};
+		}, { url, nextUrl });
+		await page.click("#browserDownload");
+		await expect(page.locator("#browserAddress")).toHaveValue(nextUrl);
+		await expect.poll(() => page.evaluate(() => window.capturedDownload)).toEqual({
+			url, pageUrl: new URL("/watch?v=123", url).href,
+		});
+	} finally {
+		await app.close();
+		server.close();
+	}
+});
+
 test("Windows browser cookies are encrypted on disk and survive a restart", async () => {
 	test.skip(process.platform !== "win32", "Checks the Windows Chromium cookie database");
 	const { DatabaseSync } = require("node:sqlite");
@@ -43,6 +80,79 @@ test("Windows browser cookies are encrypted on disk and survive a restart", asyn
 			(await session.fromPartition("persist:browser").cookies.get({ url, name: "test_login" }))[0]?.value, url)).toBe("demo");
 	} finally {
 		await reopened.app.close();
+	}
+});
+
+test("browser pages and Chromium downloads share a reduced Chrome user agent", async () => {
+	const headers = new Map();
+	const server = createServer((req, res) => {
+		headers.set(req.url, req.headers["user-agent"]);
+		res.end("OK");
+	});
+	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+	const base = "http://127.0.0.1:" + server.address().port;
+	const { app, page } = await launchApp();
+	try {
+		await page.click("#browserWin");
+		await page.fill("#browserAddress", base + "/page");
+		await page.press("#browserAddress", "Enter");
+		await expect(page.locator("#browserDownload")).toBeEnabled();
+		const { ua, major } = await app.evaluate(async ({ webContents, session }, base) => {
+			const guest = webContents.getAllWebContents().find(w => w.getURL() === base + "/page");
+			await (await session.fromPartition("persist:browser").fetch(base + "/media")).text();
+			return { ua: await guest.executeJavaScript("navigator.userAgent"), major: process.versions.chrome.split(".")[0] };
+		}, base);
+		expect(ua).toContain(`Chrome/${major}.0.0.0 Safari/537.36`);
+		expect(ua).not.toMatch(/electron|ytdownloader/i);
+		expect(headers.get("/page")).toBe(ua);
+		expect(headers.get("/media")).toBe(ua);
+	} finally {
+		await app.close();
+		server.close();
+	}
+});
+
+test("browser ignores scripted popups but follows clicked links in the same view", async () => {
+	const requests = [];
+	const server = createServer((req, res) => {
+		requests.push(req.url);
+		res.writeHead(200, { "Content-Type": "text/html" });
+		res.end(`<button onclick="this.textContent='Playing'; window.open('/ad')">Play</button>
+			<a href="/next" target="_blank" onclick="window.open('/ad')">Next</a>
+			<a href="/ad" target="_blank" id="fake">Fake</a>`);
+	});
+	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+	const base = "http://127.0.0.1:" + server.address().port;
+	const { app, page } = await launchApp();
+	try {
+		await page.click("#browserWin");
+		await page.fill("#browserAddress", base + "/watch");
+		await page.press("#browserAddress", "Enter");
+		await expect(page.locator("#browserDownload")).toBeEnabled();
+		const click = selector => app.evaluate(async ({ webContents }, { base, selector }) => {
+			const guest = webContents.getAllWebContents().find(w => w.getURL() === base + "/watch");
+			const point = await guest.executeJavaScript(`(() => {
+				const rect = document.querySelector("${selector}").getBoundingClientRect();
+				return { x: Math.round(rect.left + 5), y: Math.round(rect.top + 5) };
+			})()`);
+			guest.focus();
+			for (const type of ["mouseDown", "mouseUp"]) {
+				guest.sendInputEvent({ type, ...point, button: "left", clickCount: 1 });
+			}
+		}, { base, selector });
+		await click("button");
+		const playState = await app.evaluate(({ webContents }, base) => webContents.getAllWebContents()
+			.find(w => w.getURL() === base + "/watch").executeJavaScript(
+				"document.querySelector('#fake').click(); window.open('/ad'); document.querySelector('button').textContent"), base);
+		expect(playState).toBe("Playing");
+		await click("a");
+		await expect(page.locator("#browserAddress")).toHaveValue(base + "/next");
+		expect(requests).not.toContain("/ad");
+		await page.click("#browserBack");
+		await expect(page.locator("#browserAddress")).toHaveValue(base + "/watch");
+	} finally {
+		await app.close();
+		server.close();
 	}
 });
 
@@ -93,7 +203,7 @@ test("browser isolates web content and uses site cookies only for opted-in jobs"
 		for (const [width, height] of [[680, 500], [1050, 720]]) {
 			await page.setViewportSize({ width, height });
 			const centers = await page.evaluate(() =>
-				["#browserCookies", "#browserActions label span", "#browserClear"].map(selector => {
+				["#browserCookies", "#browserActions label span", "#browserClear", "#browserMedia", "#browserDownload"].map(selector => {
 					const rect = document.querySelector(selector).getBoundingClientRect();
 					return rect.top + rect.height / 2;
 				}));

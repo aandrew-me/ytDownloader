@@ -626,11 +626,47 @@
 					</details>
 				</div>
 				<div id="browserActions">
-					<button class="btn secondary-btn" id="browserClear" data-translate="browserClear"></button>
-					<label id="browserCookieOption" hidden><input id="browserCookies" type="checkbox" checked> <span data-translate="browserCookies"></span></label>
-					<button class="btn greenBtn" id="browserDownload" data-translate="browserDownload" disabled></button>
+					<div class="browserData">
+						<button class="btn" id="browserClear">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
+							<span data-translate="browserClear"></span>
+						</button>
+						<label id="browserCookieOption" hidden><input id="browserCookies" type="checkbox" checked> <span data-translate="browserCookies"></span></label>
+					</div>
+					<div class="browserDownloads">
+						<button class="btn secondary-btn" id="browserMedia" disabled>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>
+							<span data-translate="detectedMedia"></span><span id="mediaCount"></span>
+						</button>
+						<button class="btn greenBtn" id="browserDownload" disabled>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+							<span data-translate="browserDownload"></span>
+						</button>
+					</div>
 				</div>
-				<div id="browserMessage" role="status"></div>
+				<dialog id="mediaPicker" aria-labelledby="mediaHeading">
+					<header><strong id="mediaHeading" data-translate="detectedMedia"></strong><button class="btn secondary-btn" id="mediaClose" data-translate="close"></button></header>
+					<div id="mediaList" aria-live="polite"></div>
+					<footer id="mediaHint" hidden><strong data-translate="saveAsPlayed"></strong> · <span data-translate="playbackHint"></span></footer>
+				</dialog>
+				<div id="browserStatus">
+					<div class="playbackInfo">
+						<div class="playbackState">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5zM16 9l6 6m0-6-6 6"/></svg>
+							<div id="browserMessage" role="status"></div>
+							<span id="mediaRate"></span>
+						</div>
+						<div class="playbackStats">
+							<span id="mediaPosition"></span>
+							<strong id="mediaPercent"></strong>
+						</div>
+					</div>
+					<progress id="mediaProgress" max="100" aria-labelledby="browserMessage" hidden></progress>
+					<button class="btn secondary-btn" id="mediaStop" hidden>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+						<span data-translate="stopAndSave"></span>
+					</button>
+				</div>
 			</section>
 
             <section id="view-search" class="page-view hidden">

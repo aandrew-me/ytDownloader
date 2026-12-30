@@ -34,7 +34,7 @@ const causes = [
 	[/HTTP (?:Error )?403|forbidden/i, "errorForbidden"],
 	[/HTTP (?:Error )?404|(?:video|playlist|content) (?:is )?(?:unavailable|not available|removed|deleted)|has been removed/i, "errorUnavailable"],
 	[/timed? out|timeout|ENOTFOUND|EAI_AGAIN|ECONN\w+|network (?:is )?(?:unreachable|unavailable)|failed to resolve|name resolution|getaddrinfo|name or service not known|connection (?:refused|reset|aborted)|unable to connect/i, "errorConnection"],
-	[/an extractor error has occurred|unable to extract (?:video |player |initial |webpage |title|metadata)|signature extraction failed/i, "errorExtractor"],
+	[/an extractor error has occurred|unable to extract (?:video|player|initial|webpage|title|metadata)\b|signature extraction failed/i, "errorExtractor"],
 ];
 
 const cookieSettings = {label: "cookieSettings", tab: "advanced", selector: "#cookieSource"};
@@ -70,7 +70,7 @@ export function explainError(error, fallback = "errorDownload") {
 	const [title, hint] = window.i18n.__(key).split("\n");
 	const showCookieSettings = Boolean(cookieCause) || needsSignIn;
 	const settings = showCookieSettings ? cookieSettings : recoverySettings[key];
-	return { title, hint, detail, showCookieSettings, settings };
+	return { key, title, hint, detail, showCookieSettings, settings };
 }
 
 async function openSettings({tab, selector}) {

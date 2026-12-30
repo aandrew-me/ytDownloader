@@ -407,8 +407,26 @@ test.describe("Main Page Download Tests", () => {
 		await triggerClick(page, "videoDownload");
 
 		const thumbnail = page.locator(".itemIconBox.loaded .itemIcon");
-		await expect(thumbnail).toHaveAttribute("src", "../assets/images/thumb.png");
+		await expect(thumbnail).toHaveAttribute("src", "../assets/images/download-placeholder.svg#video");
+		await expect(thumbnail).toHaveJSProperty("naturalWidth", 156);
 		await expect(page.locator(".itemIconBox .openThumbBtn")).toHaveCount(0);
+	});
+
+	test("download thumbnail matches the media type for missing and broken artwork", async () => {
+		await page.route("https://thumbnail.example.test/**", route => route.abort());
+		await page.evaluate(() => {
+			window.app._createDownloadUI("audioRow", {
+				title: "Audio", type: "audio", thumbnail: "https://thumbnail.example.test/broken.png",
+			}, true);
+			window.app._createDownloadUI("subtitlesRow", { title: "Captions", type: "subtitles" }, true);
+		});
+		for (const type of ["audio", "subtitles"]) {
+			const row = page.locator(`#${type}Row`);
+			const thumbnail = row.locator(".itemIconBox.loaded .itemIcon");
+			await expect(thumbnail).toHaveAttribute("src", "../assets/images/download-placeholder.svg#" + type);
+			await expect(thumbnail).toHaveJSProperty("naturalWidth", 156);
+			await expect(row.locator(".openThumbBtn")).toHaveCount(0);
+		}
 	});
 
 	test("audio download produces correct yt-dlp command", async () => {

@@ -1,3 +1,4 @@
+import { downloadMedia, explainMediaError, shouldOfferMedia } from "./media.js";
 import {initBrowser, browserRunner, importsReady} from "./browser.js";
 import {initSearch} from "./search.js";
 import { thumbnailArgs, startMediaDownload } from "./thumbnail.js";
@@ -24,6 +25,7 @@ import {
 	scrollItemIntoView,
 	parseCustomArgs,
 	bridgeAbortSignal,
+	notifyDownload,
 } from "./utils.js";
 import {selectVideo, selectAudio} from "./index.js";
 import {bindCopy, clearError, explainError, settingsButton, showError, showInputError} from "./errors.js";
@@ -1244,10 +1246,7 @@ class YtDownloaderApp {
 			localStorage.getItem("filenameTemplateAudio") ||
 			"%(title)s.%(ext)s";
 
-		const maxDownloads = Number(
-			localStorage.getItem(CONSTANTS.LOCAL_STORAGE_KEYS.MAX_DOWNLOADS),
-		);
-		this.state.maxActiveDownloads = maxDownloads >= 1 ? maxDownloads : 5;
+		this._loadDownloadLimit();
 
 		const concurrentFragments = Number(
 			localStorage.getItem(
@@ -1394,7 +1393,13 @@ class YtDownloaderApp {
 				this.state.batchPreset.format = e.target.value;
 			});
 
-		initBrowser((url, source) => {
+		ipcRenderer.on("mediaReleased", (_, { id }) => {
+			if (this.pendingMedia?.id === id) this.pendingMedia = null;
+			for (const action of document.querySelectorAll("[data-media-attempt]")) {
+				if (action.dataset.mediaAttempt === id) action.remove();
+			}
+		});
+		this.openMedia = initBrowser((url, source, attempt) => {
 			const playlist = window.playlistDownloader;
 			if (this.state.isFetchingInfo || this.state.isBatchRunning ||
 				$(CONSTANTS.DOM_IDS.PASTE_URL_BTN)?.disabled ||
@@ -1402,8 +1407,22 @@ class YtDownloaderApp {
 					playlist.selectiveState.isFetching || playlist.selectiveState.isDownloading))) return false;
 			window.switchView("view-home");
 			if (this.state.mode !== "single") this._switchHomeMode("single");
-			this.getInfo(url, false, source);
+			this.getInfo(url, false, source, attempt);
 			return true;
+		}, job => {
+			this._clearError();
+			this._loadDownloadLimit();
+			job.directory = this.state.downloadDir;
+			job.template = localStorage.getItem("filenameTemplateVideo");
+			if (this._canStartDownload()) this._startDownload(job);
+			else {
+				this._queueDownload(job);
+				if (job.media.follow) $("browserMessage").textContent = i18n.__("queued");
+			}
+		});
+
+		$("mediaPicker").addEventListener("close", () => {
+			if (this.pendingMedia && this.openMedia(this.pendingMedia)) this.pendingMedia = null;
 		});
 
 		initSearch((query, start, end) => this.searchYoutube(query, start, end), (url) => {
@@ -1670,13 +1689,18 @@ class YtDownloaderApp {
 	 * @param {string} url The video URL.
 	 * @param {boolean} [isFromPaste=false] Whether the request originated from paste button.
 	 */
-	async getInfo(url, isFromPaste = false, source = null) {
+	async getInfo(url, isFromPaste = false, source = null, attempt = null) {
 		const pasteBtn = $(CONSTANTS.DOM_IDS.PASTE_URL_BTN);
-		if (!isFromPaste) {
-			if (pasteBtn && pasteBtn.disabled) return;
-			if (this.state.isFetchingInfo) return;
+		const release = snapshot => {
+			if (snapshot) ipcRenderer.invoke("browser", "mediaRelease", snapshot);
+		};
+		if (!isFromPaste && (pasteBtn?.disabled || this.state.isFetchingInfo)) {
+			release(attempt);
+			return;
 		}
 
+		if (this.pendingMedia?.id !== attempt?.id) release(this.pendingMedia);
+		this.pendingMedia = null;
 		this.state.isFetchingInfo = true;
 		if (pasteBtn) pasteBtn.disabled = true;
 
@@ -1684,6 +1708,7 @@ class YtDownloaderApp {
 		try {
 			safeUrl = this.validateUrl(url);
 		} catch {
+			release(attempt);
 			showInputError($("homeError"), url);
 			this._updateEmptyStateUI();
 			this.state.isFetchingInfo = false;
@@ -1693,6 +1718,7 @@ class YtDownloaderApp {
 		}
 
 		if (this.isPlaylistUrl(safeUrl)) {
+			release(attempt);
 			this.state.isFetchingInfo = false;
 			if (pasteBtn) pasteBtn.disabled = false;
 			this._redirectToPlaylist(safeUrl, source);
@@ -1728,6 +1754,7 @@ class YtDownloaderApp {
 			this.state.videoInfo = {
 				...this.state.videoInfo,
 				cookieOverride: source,
+				browserAttempt: attempt,
 				id: metadata.id,
 				title: metadata.title,
 				channel: metadata.channel || "",
@@ -1760,10 +1787,16 @@ class YtDownloaderApp {
 				(error.message.includes("is a playlist") ||
 					error.message.includes("--flat-playlist"))
 			) {
+				release(attempt);
 				this._redirectToPlaylist(url, source);
 				return;
 			}
-			this._showError(error, url);
+			if (shouldOfferMedia(attempt, explainError(error).key)) {
+				if (!this.openMedia(attempt)) this.pendingMedia = attempt;
+			} else {
+				release(attempt);
+				this._showError(error, url);
+			}
 		} finally {
 			this.state.isFetchingInfo = false;
 			$(CONSTANTS.DOM_IDS.LOADING_WRAPPER).style.display = "none";
@@ -1803,6 +1836,7 @@ class YtDownloaderApp {
 
 		const downloadJob = {
 			type: type || this.state.batchPreset.type,
+			browserAttempt: this.state.videoInfo.browserAttempt,
 			url: this.state.videoInfo.url,
 			cookieOverride: this.state.videoInfo.cookieOverride,
 			title: this.state.videoInfo.title,
@@ -1986,6 +2020,7 @@ class YtDownloaderApp {
 				$(`${randomId}_retryBtn`)?.remove();
 				$(`${randomId}_fill`)?.style.removeProperty("background");
 			}
+			$(randomId)?.querySelector(".mediaRetry")?.remove();
 			const retryPauseBtn = $(`${randomId}_pause`);
 			if (retryPauseBtn) retryPauseBtn.style.display = "";
 			const pauseBtn = $(`${randomId}_pause`);
@@ -2003,6 +2038,12 @@ class YtDownloaderApp {
 		controller.isBatch = !!job.isBatch;
 		this.state.downloadControllers.set(randomId, controller);
 
+		if (job.media) {
+			downloadMedia(job, controller.signal, progress => this._updateProgressUI(randomId, progress))
+				.then(file => this._handleDownloadCompletion(0, randomId, file, job, controller),
+					error => this._handleDownloadError(error, randomId, controller));
+			return;
+		}
 		this._runDownloadProcess(randomId, job, controller);
 	}
 
@@ -2457,6 +2498,7 @@ class YtDownloaderApp {
 	 * @returns {object} The job with downloadArgs, tempFilePath, and command populated.
 	 */
 	_ensureJobCommand(job) {
+		if (job.media) return;
 		if (!job.command || !job.downloadArgs) {
 			try {
 				const {downloadArgs, tempFilePath} = this._prepareDownloadArgs(job);
@@ -2490,6 +2532,11 @@ class YtDownloaderApp {
 		return Array.from(this.state.activeJobs.values()).some((j) =>
 			this._isChapterJob(j),
 		);
+	}
+
+	_loadDownloadLimit() {
+		const limit = Number(localStorage.getItem(CONSTANTS.LOCAL_STORAGE_KEYS.MAX_DOWNLOADS));
+		this.state.maxActiveDownloads = limit >= 1 ? limit : 5;
 	}
 
 	_canStartDownload() {
@@ -2889,6 +2936,7 @@ class YtDownloaderApp {
 		}
 
 		if (code === 0) {
+			if (job.browserAttempt) ipcRenderer.invoke("browser", "mediaRelease", job.browserAttempt);
 			this.state.activeJobs.delete(randomId);
 			this.state.pausedJobs.delete(randomId);
 			this._showDownloadSuccessUI(randomId, actualFilePath, job);
@@ -2956,7 +3004,33 @@ class YtDownloaderApp {
 		const fillEl = $(`${randomId}_fill`);
 		const speedEl = $(`${randomId}_speed`);
 		const itemTitle = $(`${randomId}_title`)?.textContent || i18n.__("video");
-		const {title, detail: errorMessage} = explainError(error);
+		const mediaError = failedJob?.media && explainMediaError(error);
+		const { title, detail: errorMessage, key } = mediaError || explainError(error);
+		const attempt = failedJob?.browserAttempt;
+		const fallback = shouldOfferMedia(attempt, key);
+		if (fallback && this.openMedia(attempt)) {
+			delete failedJob.browserAttempt;
+		} else if (attempt && (fallback || key === "errorInterrupted")) {
+			const action = document.createElement("button");
+			action.className = "errMetaBtn mediaRetry";
+			action.textContent = i18n.__("detectedMedia");
+			action.dataset.mediaAttempt = attempt.id;
+			const checkAvailable = async () => {
+				action.disabled = true;
+				const available = await ipcRenderer.invoke("browser", "mediaAvailable", attempt).catch(() => false);
+				if (!available) action.remove();
+				action.disabled = false;
+				return available && action.isConnected;
+			};
+			action.onclick = async () => {
+				if (!await checkAvailable() || !this.openMedia(attempt)) return;
+				action.remove();
+				delete failedJob.browserAttempt;
+			};
+			$(randomId)?.querySelector(".itemMetaRight")?.prepend(action);
+			// A long yt-dlp download may already have outlived its snapshot.
+			void checkAvailable();
+		}
 
 		if (statusEl) {
 			statusEl.textContent = title;
@@ -3013,13 +3087,30 @@ class YtDownloaderApp {
 			}
 		}
 		if (retryBtn && failedJob) {
-			retryBtn.onclick = () => {
+			if (failedJob.media) retryBtn.dataset.mediaAttempt = failedJob.media.id;
+			retryBtn.onclick = async () => {
+				if (retryBtn.disabled) return;
+				retryBtn.disabled = true;
+				if (failedJob.media && !this._canStartDownload()) {
+					try {
+						const result = await ipcRenderer.invoke("browser", "mediaPin", failedJob.media);
+						if (result?.error) {
+							retryBtn.remove();
+							return;
+						}
+					} catch {
+						retryBtn.disabled = false;
+						return;
+					}
+					if (!retryBtn.isConnected || $(randomId)?.classList.contains("item-fade-out")) {
+						ipcRenderer.invoke("browser", "mediaRelease", failedJob.media);
+						return;
+					}
+				}
+				$(randomId)?.querySelector(".mediaRetry")?.remove();
 				this.state.downloadedItems.delete(randomId);
 				this._updateClearAllButton();
-				if (
-					this._canStartDownload() &&
-					!(this._isChapterJob(failedJob) && this._hasActiveChapterJob())
-				) {
+				if (this._canStartDownload() && !(this._isChapterJob(failedJob) && this._hasActiveChapterJob())) {
 					this._startDownload(failedJob, randomId);
 				} else {
 					if (statusEl) {
@@ -4297,7 +4388,8 @@ class YtDownloaderApp {
 		const thumbnailUrl = job.thumbnail;
 		const hasThumbnail =
 			typeof thumbnailUrl === "string" && this._isSafeWebUrl(thumbnailUrl);
-		const fallbackThumbnail = "../assets/images/thumb.png";
+		const thumbnailType = job.type === "video" || job.type === "subtitles" ? job.type : "audio";
+		const fallbackThumbnail = "../assets/images/download-placeholder.svg#" + thumbnailType;
 		const initialStatus = isQueued
 			? this._queueStatus()
 			: (i18n.__("preparing") || "Preparing...");
@@ -4313,13 +4405,7 @@ class YtDownloaderApp {
 								) || "Thumbnail"}" aria-label="Open Thumbnail"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></button>`
 							: ""
 					}
-                    <span class="itemType">${i18n.__(
-						job.type === "video"
-							? "video"
-							: job.type === "subtitles"
-								? "subtitles"
-								: "audio",
-					)}${job?.chapterTitle ? ` • ${escapeHtml(job.chapterTitle)}` : (job?.options?.rangeCmd ? ` • ${escapeHtml(job.options.rangeCmd.replace("*", ""))}` : "")}</span>
+                    <span class="itemType">${i18n.__(thumbnailType)}${job?.chapterTitle ? ` • ${escapeHtml(job.chapterTitle)}` : (job?.options?.rangeCmd ? ` • ${escapeHtml(job.options.rangeCmd.replace("*", ""))}` : "")}</span>
                 </div>
                 <div class="itemTopActions">
                     ${
@@ -4382,7 +4468,10 @@ class YtDownloaderApp {
 			const markThumbnailLoaded = () => thumbnail.parentElement.classList.add("loaded");
 			thumbnail.addEventListener("load", markThumbnailLoaded, { once: true });
 			thumbnail.addEventListener("error", () => {
-				if (hasThumbnail) thumbnail.src = fallbackThumbnail;
+				if (hasThumbnail) {
+					newItemEl.querySelector(".openThumbBtn")?.remove();
+					thumbnail.src = fallbackThumbnail;
+				}
 				markThumbnailLoaded();
 			}, { once: true });
 			thumbnail.src = hasThumbnail ? thumbnailUrl : fallbackThumbnail;
@@ -4397,6 +4486,9 @@ class YtDownloaderApp {
 			this._togglePauseResume(randomId),
 		);
 
+		if (job.media) {
+			for (const suffix of ["_pause", "_cmdMetaBtn", "_cmdBtn"]) $(randomId + suffix)?.remove();
+		}
 		const handleShowCommand = () => {
 			this._ensureJobCommand(job);
 			this._showCommandModal(job.command || ("yt-dlp " + (job.url ? `"${job.url}"` : "")));
@@ -4624,13 +4716,7 @@ class YtDownloaderApp {
 			closeBtn.title = i18n.__("close") || "Dismiss";
 		}
 
-		// Send desktop notification
-		new Notification("ytDownloader", {
-			body: fullFilename,
-			icon: thumbnail,
-		}).onclick = () => {
-			ipcRenderer.send("show-file", fullPath);
-		};
+		notifyDownload(fullFilename, thumbnail, () => ipcRenderer.send("show-file", fullPath));
 
 		// Add to download history
 		promises
@@ -4724,6 +4810,10 @@ class YtDownloaderApp {
 	 * @param {string} id The ID of the download item.
 	 */
 	_cancelDownload(id) {
+		const queued = this.state.downloadQueue.find(job => job.queueId === id);
+		const job = queued ?? this.state.activeJobs.get(id) ?? this.state.pausedJobs.get(id);
+		const selection = job?.media ?? job?.browserAttempt;
+		if (selection) ipcRenderer.invoke("browser", "mediaRelease", selection);
 		// If it's an active download
 		if (this.state.downloadControllers.has(id)) {
 			const controller = this.state.downloadControllers.get(id);
@@ -4750,6 +4840,11 @@ class YtDownloaderApp {
 	_fadeAndRemoveItem(id) {
 		const item = $(id);
 		if (item) {
+			// Failed jobs have left activeJobs. Their retry controls own the remaining attempts.
+			for (const action of item.querySelectorAll("[data-media-attempt]")) {
+				action.remove();
+				ipcRenderer.invoke("browser", "mediaRelease", { id: action.dataset.mediaAttempt });
+			}
 			item.classList.remove("item-fade-in", "scale");
 			item.classList.add("item-fade-out");
 			setTimeout(() => {
