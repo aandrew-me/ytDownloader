@@ -30,6 +30,7 @@ if (process.platform === "darwin") {
 }
 let autoUpdater;
 let subscriptions;
+let stopBrowserMedia;
 let subscriptionDownloads;
 
 const isTestEnv = process.env.NODE_ENV === "test" || process.argv.includes("--is-test") || process.env.YTDOWNLOADER_TEST === "true";
@@ -140,19 +141,19 @@ app.whenReady().then(async () => {
 app.on("before-quit", (event) => {
 	if (appState.isQuitting) return;
 	prepareToQuit();
-	if (!subscriptions) return;
+	if (!subscriptions && !stopBrowserMedia) return;
 	event.preventDefault();
-	void stopSubscriptions().then(() => app.quit());
+	void stopBackgroundWork().then(() => app.quit());
 });
 
 nativeAutoUpdater?.on("before-quit-for-update", () => {
 	if (appState.isQuitting) return;
 	prepareToQuit();
 	// electron-updater quits immediately after this event, so hold that quit
-	// until subscription work has been saved.
+	// until subscriptions and browser downloads have finished cleanup.
 	app.once("before-quit", (event) => {
 		event.preventDefault();
-		void stopSubscriptions().then(() => app.quit());
+		void stopBackgroundWork().then(() => app.quit());
 	});
 });
 
@@ -162,15 +163,15 @@ function prepareToQuit() {
 	saveConfiguration();
 }
 
-async function stopSubscriptions() {
+async function stopBackgroundWork() {
 	let timeout;
 	try {
 		await Promise.race([
-			subscriptions?.stop(),
+			Promise.all([subscriptions?.stop(), stopBrowserMedia?.()]),
 			new Promise((resolve) => { timeout = setTimeout(resolve, 3000); }),
 		]);
 	} catch (error) {
-		console.error("Could not stop subscriptions:", error);
+		console.error("Could not stop background work:", error);
 	} finally {
 		clearTimeout(timeout);
 	}
@@ -190,6 +191,7 @@ async function initialize() {
 	await loadTranslations();
 
 	const browserCookies = await require("./src/browser.cjs").setupBrowser(USER_DATA_PATH, () => appState.mainWindow);
+	stopBrowserMedia = browserCookies.stopMedia;
 	subscriptionDownloads = createSubscriptionDownloads({
 		browserCookies,
 		userData: USER_DATA_PATH,

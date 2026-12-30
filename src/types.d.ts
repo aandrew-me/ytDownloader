@@ -2,6 +2,22 @@ import type YTDlpWrapClass from "yt-dlp-wrap-plus";
 import type { ChildProcess, SpawnSyncReturns, ExecException } from "child_process";
 import type { Stats } from "fs";
 
+/** Main-process references only. Signed URLs and cookies never enter a media selection. */
+type BrowserMediaAttempt = { id: string; playing: boolean; count: number };
+type BrowserMediaChoice = { height?: number; bandwidth?: number; duration?: number; audio: string[]; preferredAudio?: number };
+type BrowserMediaSource = {
+	id: string; title: string; kind: "file" | "hls" | "dash" | "mse"; host: string;
+	format?: string; size?: number; duration?: number; thumb?: string;
+	choices?: BrowserMediaChoice[]; preferredQuality?: number; error?: string;
+};
+type BrowserMediaSelection = { id: string; sourceId: string; quality: number; audio: number; follow?: boolean };
+type BrowserMediaJob = BrowserMediaSelection & { jobId: string; directory: string; template?: string };
+type BrowserMediaFailure = {
+	status: number; kind: BrowserMediaSource["kind"]; playlist: boolean;
+	position?: number; total?: number; height?: number; retryAfter: boolean;
+};
+type BrowserMediaProgress = { jobId: string; bytes: number; percent: number; retrySeconds?: number; rate?: number; waiting?: boolean; seconds?: number; done?: number; total?: number; canSave?: boolean };
+
 type format = {
     vcodec?: string,
     acodec?: string,
@@ -129,6 +145,14 @@ interface ElectronAPI {
         showItemInFolder(path: string): void;
     };
     ipcRenderer: {
+		invoke(channel: "browser", action: "mediaSnapshot", arg: {url: string; cookies: boolean}): Promise<BrowserMediaAttempt | null>;
+		invoke(channel: "browser", action: "mediaOptions", arg: BrowserMediaAttempt): Promise<BrowserMediaSource[] | {error: string}>;
+		invoke(channel: "browser", action: "mediaAvailable", arg: BrowserMediaAttempt): Promise<boolean>;
+		on(channel: "mediaReleased", listener: (event: unknown, data: {id: string}) => void): (...args: any[]) => void;
+		invoke(channel: "browser", action: "mediaStart", arg: BrowserMediaJob): Promise<{inputs: string[]; direct: boolean; partial?: boolean; duration?: number} | {error: string; failure?: BrowserMediaFailure}>;
+		invoke(channel: "browser", action: "mediaStop", arg: {jobId: string}): Promise<void>;
+		invoke(channel: "browser", action: "mediaFinish", arg: {jobId: string; ext: string}): Promise<{path: string} | {error: string}>;
+		on(channel: "mediaProgress", listener: (event: unknown, data: BrowserMediaProgress) => void): (...args: any[]) => void;
         invoke(channel: string, ...args: any[]): Promise<any>;
         send(channel: string, ...args: any[]): void;
         on(channel: string, listener: (event: any, ...args: any[]) => void): void;

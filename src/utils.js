@@ -2,6 +2,12 @@
  * Utility functions for YTDownloader renderer process
  */
 
+export function notifyDownload(body, icon, onClick) {
+	if (window.electronAPI.isTest) return;
+	const notification = new Notification("ytDownloader", { body, icon });
+	notification.onclick = onClick;
+}
+
 /**
  * Shorthand helper for document.getElementById
  * @param {string} id

@@ -1,6 +1,8 @@
 {
 	"dependencies": {
 		"electron-updater": "^6.8.12",
+		"m3u8-parser": "^7.2.1",
+		"mpd-parser": "^1.4.1",
 		"systeminformation": "^6.5.1",
 		"yt-dlp-wrap-plus": "^3.0.0"
 	},

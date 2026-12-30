@@ -1,5 +1,25 @@
+import { setupPicker } from "./media.js";
+
 const ipc = window.electronAPI.ipcRenderer;
 const request = (action, arg) => ipc.invoke("browser", action, arg);
+
+// Keep watch IDs and hash routes in history without saving signed credentials.
+function historyUrl(value) {
+	const page = new URL(value);
+	const sensitive = /token|signature|password|session|secret|credential|hdnts|hdnea|hmac|cookie|(?:access|api|private)key|keypairid|^(?:.*[-_])?(?:sig|auth|authorization|key|policy|expires|code|jwt)$/i;
+	function filter(query) {
+		// Keep the site's original escaping, ordering and repeated parameters.
+		return query.split("&").filter(pair => !sensitive.test(new URLSearchParams(pair).keys().next().value)).join("&");
+	}
+	page.search = filter(page.search.slice(1));
+	const hash = page.hash.slice(1);
+	const index = hash.indexOf("?");
+	if (index >= 0) {
+		const query = filter(hash.slice(index + 1));
+		page.hash = hash.slice(0, index) + (query ? "?" + query : "");
+	} else if (hash.includes("=")) page.hash = filter(hash);
+	return page.href;
+}
 
 function finishImport({ temporary }) {
 	if (!temporary) {
@@ -46,7 +66,7 @@ export async function browserRunner(runner, url, source = "builtin") {
 	};
 }
 
-export function initBrowser(download) {
+export function initBrowser(download, enqueue) {
 	const $ = id => document.getElementById(id);
 	const view = $("view-browser");
 	const viewport = $("browserViewport");
@@ -66,7 +86,7 @@ export function initBrowser(download) {
 	let started = false;
 	let current = "";
 	function layout(action = "bounds") {
-		if (!started || !view.classList.contains("active")) return;
+		if (!started || !view.classList.contains("active") || $("mediaPicker").open) return;
 		const { x, y, width, height } = viewport.getBoundingClientRect();
 		return request(action, [x, y, width, height]);
 	}
@@ -76,10 +96,13 @@ export function initBrowser(download) {
 		if (!started) return;
 		request("hide");
 		// Avoid reloading the site on a quick trip to another app page.
-		suspendTimer = setTimeout(() => {
+		suspendTimer = setTimeout(async function suspend() {
 			if (!started || view.classList.contains("active")) return;
 			suspended = true;
-			request("suspend");
+			if (await request("suspend") === "playing") {
+				suspended = false;
+				if (!view.classList.contains("active")) suspendTimer = setTimeout(suspend, 30_000);
+			}
 		}, 30_000);
 	});
 	view.addEventListener("view-shown", () => {
@@ -111,6 +134,7 @@ export function initBrowser(download) {
 		$("browserReload").disabled = !url;
 		$("browserExternal").disabled = !url;
 		cookieOption.hidden = !url;
+		$("browserMedia").disabled = !url || failed;
 		$("browserDownload").disabled = !url || loading || failed;
 		$("browserBar").classList.toggle("loading", !!loading);
 		if (failed) message.textContent = i18n.__("errorLoad");
@@ -155,6 +179,7 @@ export function initBrowser(download) {
 		await showSite(true);
 		if (!await request("go", url.href)) message.textContent = i18n.__("errorLoad");
 	};
+	$("browserClear").title = i18n.__("browserClear");
 	$("browserClear").onclick = async () => {
 		if (!confirm(i18n.__("browserConfirm"))) return;
 		await request("clear");
@@ -164,11 +189,26 @@ export function initBrowser(download) {
 		message.textContent = "";
 		address.focus();
 	};
-	$("browserDownload").onclick = async () => {
+	const picker = setupPicker(enqueue, () => layout());
+	async function capture() {
 		const url = await request("url");
 		if (!url || url !== current) return;
-		if (!download(url, $("browserCookies").checked ? "builtin" : "none")) {
+		const cookies = $("browserCookies").checked;
+		const attempt = await request("mediaSnapshot", { url, cookies });
+		if (!attempt?.id) return;
+		return { ...attempt, url, pageUrl: historyUrl(url), cookies };
+	}
+	$("browserMedia").onclick = async () => {
+		const attempt = await capture();
+		if (!picker(attempt) && attempt) request("mediaRelease", attempt);
+	};
+	$("browserDownload").onclick = async () => {
+		const attempt = await capture();
+		if (!attempt) return;
+		if (!download(attempt.url, attempt.cookies ? "builtin" : "none", attempt)) {
+			request("mediaRelease", attempt);
 			message.textContent = i18n.__("browserBusy");
 		}
 	};
+	return picker;
 }

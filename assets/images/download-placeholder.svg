@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="156" height="92" viewBox="0 0 156 92">
+	<style>
+		#audio, #subtitles { display: none; }
+		:target { display: inline !important; }
+		:target ~ #video { display: none; }
+	</style>
+	<defs>
+		<linearGradient id="sky" x2="1" y2="1">
+			<stop stop-color="#17234b"/>
+			<stop offset=".58" stop-color="#41469c"/>
+			<stop offset="1" stop-color="#9376eb"/>
+		</linearGradient>
+		<linearGradient id="ribbon" x2="1" y2=".25">
+			<stop stop-color="#68deed"/>
+			<stop offset=".5" stop-color="#6587f6"/>
+			<stop offset="1" stop-color="#c1a6ff"/>
+		</linearGradient>
+	</defs>
+	<path fill="url(#sky)" d="M0 0h156v92H0z"/>
+	<path fill="url(#ribbon)" opacity=".32" d="M0 16C45 23 43 109 156 31V92H0Z"/>
+	<path fill="url(#ribbon)" opacity=".62" d="M0 36C51 28 51 115 156 51V92H0Z"/>
+	<path fill="#142453" opacity=".55" d="M0 70C49 104 94 27 156 78V92H0Z"/>
+	<g fill="none" stroke="white" stroke-width="3" stroke-linecap="round">
+		<path id="audio" d="M63 40v6m6-12v18m6-24v30m6-21v12m6-17v22m6-14v6"/>
+		<g id="subtitles">
+			<rect x="61" y="31" width="34" height="24" rx="5" stroke-width="2.5"/>
+			<path d="M67 42h5m6 0h11m-22 6h11m6 0h5"/>
+		</g>
+		<path id="video" fill="white" stroke="none" d="M69 32a3 3 0 0 1 4.5-2.6l19 11a3 3 0 0 1 0 5.2l-19 11A3 3 0 0 1 69 54Z"/>
+	</g>
+</svg>
