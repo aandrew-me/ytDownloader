@@ -19,7 +19,7 @@ export function getId(id) {
 
 export async function getYtDlpVersion(executablePath) {
 	try {
-		const child = window.electronAPI.spawn(executablePath, ["--version"], {
+		const child = window.electronAPI.spawn(executablePath, ["--ignore-config", "--version"], {
 			timeout: 3500,
 			killSignal: "SIGKILL",
 			stdio: ["ignore", "pipe", "ignore"],
