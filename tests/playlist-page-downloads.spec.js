@@ -596,6 +596,56 @@ test.describe("Playlist Page Download Tests", () => {
 		expect(await page.locator(".selective-cb:checked").count()).toBe(2);
 	});
 
+	test("playlist batch and selective downloads omit --ffmpeg-location when ffmpegPath is empty", async () => {
+		const playlistUrl = "https://www.youtube.com/playlist?list=PL123456789";
+
+		await page.evaluate((url) => {
+			window.electronAPI.clipboard.writeText(url);
+		}, playlistUrl);
+
+		await triggerClick(page, "pasteLink");
+		await waitForPlaylistOptions(page);
+		await page.evaluate(() => {
+			localStorage.setItem("embedThumbnail", "false");
+			window.playlistDownloader.state.ffmpegPath = "";
+			window.playlistDownloader.state.jsRuntimePath = "";
+		});
+		await clearExecutedCommands(page);
+
+		await triggerClick(page, "download");
+
+		const batchCommands = await getExecutedCommands(page);
+		const batchCmd = batchCommands[batchCommands.length - 1];
+		expect(batchCmd).not.toContain("--ffmpeg-location");
+		const compatIdx = batchCmd.indexOf("--compat-options");
+		expect(compatIdx).toBeGreaterThan(-1);
+		expect(batchCmd[compatIdx + 1]).toBe("no-youtube-unavailable-videos");
+
+		await page.evaluate(() => window.playlistDownloader.stopDownload());
+
+		await page.click("#playlistModeSelectiveBtn");
+		await page.evaluate(() => {
+			window.electronAPI.clipboard.writeText("https://www.youtube.com/playlist?list=PLselective123");
+		});
+		await page.click("#pasteLinkSelective");
+		await page.waitForSelector("#selectiveContent", { state: "visible" });
+		await page.evaluate(() => {
+			window.playlistDownloader.state.ffmpegPath = "";
+			window.playlistDownloader.state.jsRuntimePath = "";
+		});
+		await clearExecutedCommands(page);
+
+		await page.click("#selectiveDownloadBtn");
+		await page.waitForFunction(() => (window.__executedCommands || []).length >= 2);
+		const selectiveCommands = await getExecutedCommands(page);
+		const selectiveCmd = selectiveCommands.find((cmd) => cmd.some((arg) => typeof arg === "string" && arg.includes("vid1")));
+		expect(selectiveCmd).toBeDefined();
+		expect(selectiveCmd).not.toContain("--ffmpeg-location");
+		const formatIdx = selectiveCmd.indexOf("-f");
+		expect(formatIdx).toBeGreaterThan(-1);
+		expect(selectiveCmd[formatIdx - 1]).not.toBe("--ffmpeg-location");
+	});
+
 	test("playlist page shows empty state card initially and hides when options/content are shown", async () => {
 		// Verify batch mode empty state is visible initially
 		const emptyBatch = page.locator("#emptyStatePlaylist");
