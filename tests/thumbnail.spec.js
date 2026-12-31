@@ -42,6 +42,16 @@ test("split stage markers recover only unfinished playlist items, once", () => {
 	expect(createThumbnailAttempt(retry)).toBeNull();
 });
 
+test("batch retry updates -I=... in place without overwriting the next argument", () => {
+	const url = "https://example.com/playlist";
+	const args = ["--yes-playlist", "-I=1:10", url, ...thumbnailArgs("mp4", true)];
+	const attempt = createThumbnailAttempt(args);
+	attempt.read("stdout", stage(2) + stage(5));
+	attempt.read("stderr", error + error);
+	const retry = attempt.finish(true, { batch: true });
+	expect(retry.slice(0, 5)).toEqual(["--yes-playlist", "-I=2,5", url, "--no-embed-thumbnail", "--no-overwrites"]);
+});
+
 test("a move from a temporary directory credits only the original media", async () => {
 	const final = test.info().outputPath("video.mp4");
 	const temp = test.info().outputPath("temp", "video.mp4");

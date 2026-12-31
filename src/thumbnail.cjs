@@ -173,7 +173,10 @@ function trackAttempt(args, start, pending = new Map(), finished = false) {
 			const retry = [...args];
 			const options = ["--no-embed-thumbnail", "--no-overwrites"];
 			if (container) options.push("--merge-output-format", container);
-			if (batch) retry[range + 1] = indices.join(",");
+			if (batch) {
+				if (retry[range].includes("=")) retry[range] = `-I=${indices.join(",")}`;
+				else retry[range + 1] = indices.join(",");
+			}
 			// Pin the config-free probe result so new filters cannot be ORed
 			// with the identity check when a URL resolves to different media.
 			options.push("--ignore-config", ...filters);
