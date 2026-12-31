@@ -148,6 +148,25 @@ test.describe("filterPlaylistArgs", () => {
 		]);
 	});
 
+	test("filters out parameter values that start with a dash (-I -1, -o -)", () => {
+		const input = [
+			"-I",
+			"-1",
+			"--playlist-items",
+			"-3:-1",
+			"--playlist-end",
+			"-1",
+			"-o",
+			"-",
+			"--output",
+			"-video.%(ext)s",
+			"--embed-subs",
+		];
+		expect(filterPlaylistArgs(input)).toEqual([
+			"--embed-subs",
+		]);
+	});
+
 	test("handles null or non-array input safely", () => {
 		expect(filterPlaylistArgs(null)).toEqual([]);
 		expect(filterPlaylistArgs(undefined)).toEqual([]);
