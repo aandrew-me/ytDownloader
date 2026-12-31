@@ -618,13 +618,12 @@ export function filterPlaylistArgs(args = []) {
 			!arg.startsWith("--") && (arg.startsWith("-o") || arg.startsWith("-I")) && arg.length > 2;
 
 		if (PLAYLIST_BLOCKED_FLAGS.has(flagName) || isShortAttached) {
-			// If flag takes a parameter in the next token (e.g. -o path), skip that value too
+			// If flag takes a parameter in the next token (e.g. -o path, -I -1, -o -), skip that value too
 			if (
 				PLAYLIST_PARAM_FLAGS.has(flagName) &&
 				!arg.includes("=") &&
 				!isShortAttached &&
-				i + 1 < args.length &&
-				!args[i + 1].startsWith("-")
+				i + 1 < args.length
 			) {
 				i++;
 			}
