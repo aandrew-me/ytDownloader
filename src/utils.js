@@ -20,24 +20,30 @@ export function getId(id) {
 export async function getYtDlpVersion(executablePath) {
 	try {
 		const child = window.electronAPI.spawn(executablePath, ["--ignore-config", "--version"], {
-			timeout: 3500,
+			// Allow a cold Python/Homebrew executable to start before rejecting it.
+			timeout: 15_000,
 			killSignal: "SIGKILL",
 			stdio: ["ignore", "pipe", "ignore"],
 			windowsHide: true,
 		});
-		const version = await new Promise((resolve, reject) => {
+		return await new Promise((resolve, reject) => {
 			let output = "";
 			child.stdout.on("data", (chunk) => {
 				if (output.length <= 1024 * 1024) output += chunk;
 			});
 			child.once("error", reject);
-			child.once("close", (code) => {
-				resolve(code === 0 && output.length <= 1024 * 1024 ? output.trim() : "");
+			child.once("close", (code, signal) => {
+				let reason;
+				if (code !== 0) reason = `exit: ${code}, signal: ${signal || "none"}`;
+				else if (output.length > 1024 * 1024) reason = "output exceeds limit";
+				else if (!/^\d{4}\.\d{2}\.\d{2}/.test(output.trim())) reason = "unexpected version output";
+				if (reason) console.warn(`yt-dlp version probe failed (${reason})`);
+				resolve(reason ? "" : output.trim());
 			});
 		});
-		return /^\d{4}\.\d{2}\.\d{2}/.test(version) ? version : "";
 	} catch (error) {
-		console.warn("Could not read the yt-dlp version:", error);
+		// Avoid printing the executable path or its output in shared logs.
+		console.warn(`yt-dlp version probe failed to start (${error?.code || "spawn error"})`);
 		return "";
 	}
 }

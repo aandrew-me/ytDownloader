@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { test, expect } from "@playwright/test";
 import { getYtDlpVersion, selectCustomYtDlp } from "../src/utils.js";
@@ -18,7 +19,7 @@ test.describe("yt-dlp executable validation", () => {
 				spawn: (file, args, options) => {
 					expect(file).toBe(executablePath);
 					expect(args).toEqual(["--ignore-config", "--version"]);
-					expect(options.timeout).toBe(3500);
+					expect(options.timeout).toBe(15_000);
 					return child;
 				},
 			},
@@ -43,10 +44,33 @@ test.describe("yt-dlp executable validation", () => {
 		expect(storedValues.get("ytdlpSource")).toBe("custom");
 	});
 
+	test("accepts a valid executable that starts slowly", async () => {
+		window.electronAPI.spawn = (file, args, options) => {
+			expect(file).toBe(executablePath);
+			expect(args).toEqual(["--ignore-config", "--version"]);
+			return spawn(process.execPath, ["-e", 'setTimeout(() => console.log("2026.12.13"), 4000)', "--", ...args], options);
+		};
+		const selected = await selectCustomYtDlp(() => { throw new Error("Rejected slow but valid executable"); });
+		expect(selected).toBe(executablePath);
+		expect(storedValues.get("ytdlpSource")).toBe("custom");
+	});
+
+	for (const [label, output] of [
+		["unexpected", "not a version"],
+		["oversized", "2026.12.13" + "x".repeat(1024 * 1024)],
+	]) {
+		test(`rejects ${label} output even after a successful exit`, async () => {
+			const version = getYtDlpVersion(executablePath);
+			child.stdout.emit("data", output);
+			child.emit("close", 0);
+			expect(await version).toBe("");
+		});
+	}
+
 	test("rejects version output when the probe exits unsuccessfully", async () => {
 		const version = getYtDlpVersion(executablePath);
 		child.stdout.emit("data", "2026.12.13\n");
-		child.emit("close", null);
+		child.emit("close", null, "SIGKILL");
 		expect(await version).toBe("");
 	});
 });
