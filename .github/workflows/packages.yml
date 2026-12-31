@@ -183,8 +183,8 @@ jobs:
                   curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_amd64 -o ffmpeg/bin/ffmpeg
                   curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffprobe_macos_amd64 -o ffmpeg/bin/ffprobe
                   chmod +x ffmpeg/bin/ffmpeg ffmpeg/bin/ffprobe
-                  lipo -verify_arch x86_64 ffmpeg/bin/ffmpeg
-                  lipo -verify_arch x86_64 ffmpeg/bin/ffprobe
+                  lipo ffmpeg/bin/ffmpeg -verify_arch x86_64
+                  lipo ffmpeg/bin/ffprobe -verify_arch x86_64
 
             - name: Install dependencies
               run: npm ci

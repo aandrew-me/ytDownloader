@@ -132,7 +132,11 @@ test("native release ZIP downloads and compresses controlled media", async () =>
 				.toEqual([true, version, profile, process.arch]);
 			const page = await app.firstWindow();
 			page.on("pageerror", error => console.error(error));
-			page.on("console", msg => { if (msg.type() === "error") console.error(msg.text()); });
+			page.on("console", msg => {
+				if (msg.type() === "error" || (msg.type() === "warning" && msg.text().startsWith("yt-dlp version probe failed"))) {
+					console.error(msg.text());
+				}
+			});
 			await expect(page.locator("#pasteUrl")).toBeVisible();
 			await expect.poll(() => page.evaluate(() => [window.app?.state.ytDlpPath, window.app?.state.ffmpegPath]))
 				.toEqual([expectedPath, bin]);
