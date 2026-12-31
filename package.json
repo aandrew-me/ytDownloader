@@ -23,7 +23,7 @@
 		"gh-windows-arm64": "electron-builder -w --arm64 -c.win.artifactName=\"${productName}_Win_arm64.${ext}\" --publish=never",
 		"gh-linux": "node scripts/linux-release.js x64 --publish=always",
 		"gh-linux-arm64": "node scripts/linux-release.js arm64 --publish=always",
-		"gh-mac": "electron-builder -m --publish=always"
+		"gh-mac": "electron-builder -m --arm64 --publish=always"
 	},
 	"author": {
 		"name": "Andrew",

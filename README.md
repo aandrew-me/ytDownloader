@@ -16,7 +16,6 @@ A free, open-source GUI video and audio downloader for Windows, macOS, and Linux
 
 <a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win.exe"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/win_exe.png" width="200" alt="Download for Windows"></a>
 <a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_arm64.dmg"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/download_mac_apple_silicon.png" width="200" alt="Download for macOS (Apple Silicon)"></a>
-<a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_x64.dmg"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/download_mac_intel.png" width="200" alt="Download for macOS (Intel)"></a>
 <a href="https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Linux.AppImage"><img src="https://cdn.jsdelivr.net/gh/aandrew-me/badges/appimage.png" width="200" alt="Download AppImage for Linux"></a>
 <a href="https://flathub.org/apps/io.github.aandrew_me.ytdn"><img src="https://flathub.org/api/badge?svg&locale=en" width="165" alt="Get it on Flathub"></a>
 <a href="https://snapcraft.io/ytdownloader"><img src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" width="180" alt="Get it from the Snap Store"></a>
@@ -125,7 +124,7 @@ Flatpak is recommended. For ARM processors, install from Flathub.
 
 - **Download**
 
-  Download [YTDownloader_Mac_arm64.dmg](https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_arm64.dmg) for Apple Silicon or [YTDownloader_Mac_x64.dmg](https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_x64.dmg) for Intel Macs.
+  Starting with v5, prebuilt macOS releases are available for Apple Silicon (arm64) only. Download [YTDownloader_Mac_arm64.dmg](https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Mac_arm64.dmg). Older Intel builds remain in the [release archive](https://github.com/aandrew-me/ytDownloader/releases).
 
 - **First launch**
 

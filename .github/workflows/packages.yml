@@ -19,9 +19,6 @@ jobs:
                     - target: macos-arm64
                       os: macos-latest
                       zip: YTDownloader_Mac_arm64.zip
-                    - target: macos-intel
-                      os: macos-26-intel
-                      zip: YTDownloader_Mac_x64.zip
                     - target: linux-x64
                       os: ubuntu-latest
                       zip: YTDownloader_Linux.zip
@@ -76,15 +73,6 @@ jobs:
                   patchelf --set-rpath '$ORIGIN/../lib' ffmpeg/bin/ffprobe
                   rm "${FFMPEG_FILE}.tar.xz"
 
-            - name: Prepare Intel macOS binaries
-              if: matrix.target == 'macos-intel'
-              run: |
-                  mkdir -p ffmpeg/bin
-                  curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_amd64 -o ffmpeg/bin/ffmpeg
-                  curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffprobe_macos_amd64 -o ffmpeg/bin/ffprobe
-                  chmod +x ffmpeg/bin/ffmpeg
-                  chmod +x ffmpeg/bin/ffprobe
-
             - name: Prepare Apple Silicon binaries
               if: matrix.target == 'macos-arm64'
               run: |
@@ -113,7 +101,7 @@ jobs:
               run: |
                   case "$RUNNER_OS" in
                       Windows) npm run dist -- --win zip --publish=never ;;
-                      macOS) npm run dist -- --mac zip --publish=never ;;
+                      macOS) npm run dist -- --mac zip --arm64 --publish=never ;;
                       Linux) npm run dist -- --linux zip --publish=never -c.linux.artifactName=${{ matrix.zip }} ;;
                   esac
 
@@ -124,7 +112,7 @@ jobs:
               shell: bash
               run: |
                   case "${{ matrix.target }}" in
-                      macos-*) npm run gh-mac ;;
+                      macos-arm64) npm run gh-mac ;;
                       windows-x64) npm run gh-windows ;;
                       linux-x64) node scripts/linux-release.js x64 --publish=never ;;
                       linux-arm64) node scripts/linux-release.js arm64 --publish=never ;;
