@@ -8,6 +8,26 @@ const {
 	clearExecutedCommands,
 } = require("./helpers/electronApp");
 
+test("FFmpeg overrides accept a directory or an executable and locate the sibling probe", () => {
+	const { getFfmpegPath, getFfprobePath } = require("../src/utils.js");
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ffmpeg-path-"));
+	const ext = process.platform === "win32" ? ".exe" : "";
+	const encoder = path.join(dir, "ffmpeg" + ext);
+	const probe = path.join(dir, "ffprobe" + ext);
+	try {
+		fs.writeFileSync(encoder, "");
+		fs.writeFileSync(probe, "");
+		for (const override of [dir, encoder]) {
+			global.window = { electronAPI: { fs, path, os, env: { YTDOWNLOADER_FFMPEG_PATH: override } } };
+			expect(getFfmpegPath()).toBe(encoder);
+			expect(getFfprobePath()).toBe(probe);
+		}
+	} finally {
+		delete global.window;
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 async function attachTestFile(page, fileName = "test_video.mp4") {
 	const tempFilePath = path.join(os.tmpdir(), fileName);
 	if (!fs.existsSync(tempFilePath)) {
@@ -40,7 +60,8 @@ test.describe("Compressor Page Tests", () => {
 		page = res.page;
 		await page.waitForFunction(() => typeof window.switchView === "function");
 		await page.click("#compressorWin");
-		await page.waitForSelector("#view-compressor.active");
+		// The view becomes active before its lazy module attaches the file handler.
+		await expect(page.locator("#view-compressor.active #choose-videos")).toHaveText("Choose files");
 	});
 
 	test.afterEach(async () => {

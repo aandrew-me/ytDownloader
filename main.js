@@ -36,6 +36,11 @@ let subscriptionDownloads;
 const isTestEnv = process.env.NODE_ENV === "test" || process.argv.includes("--is-test") || process.env.YTDOWNLOADER_TEST === "true";
 
 if (isTestEnv) {
+	// Playwright's Electron loader forces basic_text after processing launch arguments.
+	if (process.platform === "linux" && process.env.YTDOWNLOADER_TEST_KEYRING === "1") {
+		app.commandLine.removeSwitch("password-store");
+		app.commandLine.appendSwitch("password-store", "gnome-libsecret");
+	}
 	app.commandLine.appendSwitch("disable-renderer-backgrounding");
 	app.commandLine.appendSwitch("disable-background-timer-throttling");
 	app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");

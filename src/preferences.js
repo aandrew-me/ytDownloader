@@ -919,10 +919,11 @@ function initPreferences() {
 		if (localStorage.getItem("maxActiveDownloads")) {
 			maxDownloadsInput.value = localStorage.getItem("maxActiveDownloads");
 		}
-		const updateMax = () => {
+		const updateMax = (event) => {
 			const num = Number(maxDownloadsInput.value);
 			const resolved = Number.isFinite(num) && num >= 1 ? String(num) : "1";
 			localStorage.setItem("maxActiveDownloads", resolved);
+			if (event.type === "change") maxDownloadsInput.value = resolved;
 		};
 		maxDownloadsInput.addEventListener("input", updateMax);
 		maxDownloadsInput.addEventListener("change", updateMax);
@@ -934,13 +935,14 @@ function initPreferences() {
 		if (localStorage.getItem("concurrentFragments")) {
 			concurrentFragmentsInput.value = localStorage.getItem("concurrentFragments");
 		}
-		const updateFragments = () => {
+		const updateFragments = (event) => {
 			const num = Number(concurrentFragmentsInput.value);
 			const resolved =
 				Number.isFinite(num) && num >= 1
 					? String(Math.min(16, Math.floor(num)))
 					: "1";
 			localStorage.setItem("concurrentFragments", resolved);
+			if (event.type === "change") concurrentFragmentsInput.value = resolved;
 		};
 		concurrentFragmentsInput.addEventListener("input", updateFragments);
 		concurrentFragmentsInput.addEventListener("change", updateFragments);

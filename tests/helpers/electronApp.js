@@ -87,6 +87,8 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 	});
 
 	const page = await app.firstWindow();
+	// firstWindow can resolve before the initial file navigation has committed.
+	await page.waitForURL("**/html/index.html", { waitUntil: "load" });
 
 	// Inject mocking before DOMContentLoaded so app.initialize() / compressor.js picks it up immediately
 	await page.addInitScript((meta) => {
@@ -329,7 +331,6 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 	// Apply localStorage preferences if provided
 	if (Object.keys(customLocalStorage).length > 0) {
 		// The first document may still be saving the system locale after its IPC lookup.
-		await page.waitForLoadState("domcontentloaded");
 		await page.evaluate(() => window.i18nReady);
 		await page.evaluate((storage) => {
 			for (const [key, val] of Object.entries(storage)) {
@@ -346,8 +347,7 @@ async function launchApp(customLocalStorage = {}, customMetadata = DEFAULT_MOCK_
 			}, targetPage),
 		]);
 	} else {
-		await page.reload();
-		await page.waitForLoadState("domcontentloaded");
+		await page.reload({ waitUntil: "domcontentloaded" });
 		await page
 			.waitForFunction(
 				() =>

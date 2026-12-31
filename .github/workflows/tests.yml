@@ -20,4 +20,17 @@ jobs:
                   node-version: 24
                   cache: npm
             - run: npm ci
-            - run: xvfb-run -a npm test
+            # Install Electron once before Playwright starts concurrent workers.
+            - run: node -e "require('electron')"
+            - name: Run Electron tests with a temporary desktop keyring
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y --no-install-recommends gnome-keyring libsecret-1-0
+                  xvfb-run -a dbus-run-session -- bash -e <<'EOF'
+                  export XDG_RUNTIME_DIR="$(mktemp -d)"
+                  export XDG_CURRENT_DESKTOP=GNOME
+                  export YTDOWNLOADER_TEST_KEYRING=1
+                  head -c 32 /dev/urandom | base64 | gnome-keyring-daemon --unlock
+                  gnome-keyring-daemon --start --components=secrets
+                  npm test
+                  EOF

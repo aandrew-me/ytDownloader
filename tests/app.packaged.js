@@ -187,6 +187,7 @@ test("native release ZIP downloads and compresses controlled media", async () =>
 		const original = fs.readFileSync(input);
 		await test.step("compress with packaged FFmpeg and inspect both streams", async () => {
 			await page.click("#compressorWin");
+			await expect(page.locator("#choose-videos")).toHaveText("Choose files");
 			await page.setInputFiles("#fileInput", input);
 			await page.click('button[data-quality="small"]');
 			await page.click("#compress-btn");

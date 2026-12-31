@@ -1,11 +1,17 @@
 const getIpcRenderer = () =>
 	window.electronAPI ? window.electronAPI.ipcRenderer : null;
 
+function validLocale(locale) {
+	try {
+		return Intl.getCanonicalLocales(locale.split(/[.@]/)[0].replaceAll("_", "-"))[0] || "en";
+	} catch {
+		return "en";
+	}
+}
+
 function normalizeLocale(locale) {
-	if (!locale) return "en";
-	const parts = locale.split("-");
-	const lang = parts[0].toLowerCase();
-	const region = parts[1] ? parts[1].toUpperCase() : null;
+	locale = validLocale(locale);
+	if (locale.includes("-")) return locale;
 
 	const defaultRegions = {
 		zh: "CN",
@@ -21,17 +27,17 @@ function normalizeLocale(locale) {
 		ar: "SA",
 	};
 
-	if (!region && defaultRegions[lang]) {
-		return `${lang}-${defaultRegions[lang]}`;
-	}
-
-	return region ? `${lang}-${region}` : lang;
+	return defaultRegions[locale] ? `${locale}-${defaultRegions[locale]}` : locale;
 }
 
 async function getLocale() {
 	try {
 		const saved = localStorage.getItem("locale");
-		if (saved) return saved;
+		if (saved) {
+			const locale = validLocale(saved);
+			if (locale !== saved) localStorage.setItem("locale", locale);
+			return locale;
+		}
 	} catch (e) {}
 
 	let locale = null;
