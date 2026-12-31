@@ -52,9 +52,9 @@ function extractPackage(root) {
 		console.log("Extracting packaged ZIP with " + powershell);
 		execFileSync(powershell, [
 			"-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
-			"Expand-Archive -LiteralPath $env:YTD_PACKAGE_ARCHIVE -DestinationPath $env:YTD_PACKAGE_ROOT -ErrorAction Stop",
+			"$ProgressPreference = 'SilentlyContinue'; Expand-Archive -LiteralPath $env:YTD_PACKAGE_ARCHIVE -DestinationPath $env:YTD_PACKAGE_ROOT -ErrorAction Stop",
 		], {
-			encoding: "utf8", timeout: 60_000, windowsHide: true,
+			encoding: "utf8", timeout: 180_000, windowsHide: true,
 			env: { ...process.env, YTD_PACKAGE_ARCHIVE: archive, YTD_PACKAGE_ROOT: root },
 		});
 	} else run("unzip", "-q", archive, "-d", root);
