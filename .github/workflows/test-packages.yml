@@ -1,0 +1,12 @@
+name: Test Packages
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    check_package:
+        uses: ./.github/workflows/packages.yml
+        with:
+            release: false
