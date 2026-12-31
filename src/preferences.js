@@ -550,12 +550,8 @@ function initPreferences() {
 
 		let user = "";
 		let pass = "";
-		const slashIdx = str.indexOf("/");
-		if (slashIdx !== -1) {
-			str = str.slice(0, slashIdx);
-		}
-		if (str.includes("@")) {
-			const atIdx = str.lastIndexOf("@");
+		const atIdx = str.lastIndexOf("@");
+		if (atIdx !== -1) {
 			const auth = str.slice(0, atIdx);
 			str = str.slice(atIdx + 1);
 			if (auth.includes(":")) {
@@ -565,6 +561,11 @@ function initPreferences() {
 			} else {
 				user = safeDecodeURIComponent(auth);
 			}
+		}
+
+		const slashIdx = str.indexOf("/");
+		if (slashIdx !== -1) {
+			str = str.slice(0, slashIdx);
 		}
 
 		let host = str;

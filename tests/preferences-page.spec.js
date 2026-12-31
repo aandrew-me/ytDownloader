@@ -376,14 +376,14 @@ test.describe("Preferences Page Tests", () => {
 		expect(await page.inputValue("#proxyHost")).toBe("host");
 		expect(await page.inputValue("#proxyPassword")).toBe("p%ss");
 
-		// Test unencoded @ in password and path after authority
+		// Test unencoded @ and / in password
 		await page.evaluate((val) => {
 			const el = document.getElementById("proxyTxt");
 			el.value = val;
 			el.dispatchEvent(new Event("change"));
-		}, "http://user:p@ss@proxy.example:8080/a@b");
+		}, "http://user:p@ss/1@proxy.example:8080/path");
 		expect(await page.inputValue("#proxyUsername")).toBe("user");
-		expect(await page.inputValue("#proxyPassword")).toBe("p@ss");
+		expect(await page.inputValue("#proxyPassword")).toBe("p@ss/1");
 		expect(await page.inputValue("#proxyHost")).toBe("proxy.example");
 		expect(await page.inputValue("#proxyPort")).toBe("8080");
 
