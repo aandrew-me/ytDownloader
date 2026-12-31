@@ -158,3 +158,49 @@ jobs:
                   gh release upload "v${VERSION}" "$base".{AppImage,deb,rpm,zip,AppImage.zsync} \
                       "${updates[@]}" release/*.blockmap --clobber
                   snapcraft upload "$base.snap" --release edge
+
+    # Intel packaging is supported, but Homebrew yt-dlp installation is no
+    # longer reliable on the Intel runner. Keep it out of the smoke-test gate.
+    package_macos_intel:
+        if: inputs.release
+        runs-on: macos-26-intel
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  architecture: x64
+                  cache: npm
+
+            - name: Prepare Intel macOS binaries
+              run: |
+                  mkdir -p ffmpeg/bin
+                  curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffmpeg_macos_amd64 -o ffmpeg/bin/ffmpeg
+                  curl -fsSL --retry 3 https://github.com/aandrew-me/ffmpeg-builds/releases/download/v8/ffprobe_macos_amd64 -o ffmpeg/bin/ffprobe
+                  chmod +x ffmpeg/bin/ffmpeg ffmpeg/bin/ffprobe
+                  lipo -verify_arch x86_64 ffmpeg/bin/ffmpeg
+                  lipo -verify_arch x86_64 ffmpeg/bin/ffprobe
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Build Intel macOS release artifacts
+              run: npm run dist -- --mac --x64 --publish=never
+
+            # macOS updates open the architecture-specific DMG in the browser.
+            # Do not let the Intel builder overwrite the tested arm64 latest-mac.yml.
+            - name: Upload Intel macOS artifacts to draft
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  VERSION=$(node -p "require('./package.json').version")
+                  base="release/YTDownloader_Mac_x64"
+                  shopt -s nullglob
+                  blockmaps=("$base".*.blockmap)
+                  gh release upload "v${VERSION}" "$base.dmg" "$base.zip" "${blockmaps[@]}" --clobber
