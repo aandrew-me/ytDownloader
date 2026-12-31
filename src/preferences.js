@@ -550,8 +550,12 @@ function initPreferences() {
 
 		let user = "";
 		let pass = "";
+		const slashIdx = str.indexOf("/");
+		if (slashIdx !== -1) {
+			str = str.slice(0, slashIdx);
+		}
 		if (str.includes("@")) {
-			const atIdx = str.indexOf("@");
+			const atIdx = str.lastIndexOf("@");
 			const auth = str.slice(0, atIdx);
 			str = str.slice(atIdx + 1);
 			if (auth.includes(":")) {
@@ -565,12 +569,18 @@ function initPreferences() {
 
 		let host = str;
 		let port = "";
-		if (str.includes(":")) {
+		if (str.startsWith("[")) {
+			const closeBracket = str.indexOf("]");
+			if (closeBracket !== -1) {
+				host = str.slice(0, closeBracket + 1);
+				if (str[closeBracket + 1] === ":") {
+					port = str.slice(closeBracket + 2);
+				}
+			}
+		} else if (str.includes(":")) {
 			const lastColon = str.lastIndexOf(":");
 			host = str.slice(0, lastColon);
-			port = str.slice(lastColon + 1).replace(/\/.*$/, "");
-		} else {
-			host = str.replace(/\/.*$/, "");
+			port = str.slice(lastColon + 1);
 		}
 
 		return { protocol, host, port, user, pass };
