@@ -44,8 +44,20 @@ function extractPackage(root) {
 	const archive = join(dir, name);
 	expect(fs.existsSync(archive), "Missing packaged application: " + archive).toBe(true);
 	if (mac) run("ditto", "-x", "-k", archive, root);
-	else if (win) run("tar.exe", "-xf", archive, "-C", root);
-	else run("unzip", "-q", archive, "-d", root);
+	else if (win) {
+		// Git for Windows can put GNU tar ahead of Windows' ZIP-capable tar,
+		// which treats an absolute path such as D:\... as a remote archive.
+		// Use the Windows ZIP extractor with literal paths instead.
+		const powershell = join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+		console.log("Extracting packaged ZIP with " + powershell);
+		execFileSync(powershell, [
+			"-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
+			"Expand-Archive -LiteralPath $env:YTD_PACKAGE_ARCHIVE -DestinationPath $env:YTD_PACKAGE_ROOT -ErrorAction Stop",
+		], {
+			encoding: "utf8", timeout: 60_000, windowsHide: true,
+			env: { ...process.env, YTD_PACKAGE_ARCHIVE: archive, YTD_PACKAGE_ROOT: root },
+		});
+	} else run("unzip", "-q", archive, "-d", root);
 	return join(root, mac ? "YTDownloader.app/Contents/MacOS/YTDownloader" : win ? "YTDownloader.exe" : "ytdownloader");
 }
 
