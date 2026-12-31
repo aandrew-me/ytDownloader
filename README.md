@@ -34,7 +34,7 @@ A free, open-source GUI video and audio downloader for Windows, macOS, and Linux
   - [Linux](#linux-)
   - [macOS](#macos-)
 - [Localization](#internationalization-localization-)
-- [Building from source](#building-or-running-from-source-code)
+- [Building from source](#for-building-or-running-from-source-code)
 - [Supporting](#supporting)
 - [License](#license)
 
