@@ -376,6 +376,28 @@ test.describe("Preferences Page Tests", () => {
 		expect(await page.inputValue("#proxyHost")).toBe("host");
 		expect(await page.inputValue("#proxyPassword")).toBe("p%ss");
 
+		// Test unencoded @ in password and path after authority
+		await page.evaluate((val) => {
+			const el = document.getElementById("proxyTxt");
+			el.value = val;
+			el.dispatchEvent(new Event("change"));
+		}, "http://user:p@ss@proxy.example:8080/a@b");
+		expect(await page.inputValue("#proxyUsername")).toBe("user");
+		expect(await page.inputValue("#proxyPassword")).toBe("p@ss");
+		expect(await page.inputValue("#proxyHost")).toBe("proxy.example");
+		expect(await page.inputValue("#proxyPort")).toBe("8080");
+
+		// Test bracketed IPv6 host without port
+		await page.evaluate((val) => {
+			const el = document.getElementById("proxyTxt");
+			el.value = val;
+			el.dispatchEvent(new Event("change"));
+		}, "http://[::1]/");
+		expect(await page.inputValue("#proxyUsername")).toBe("");
+		expect(await page.inputValue("#proxyPassword")).toBe("");
+		expect(await page.inputValue("#proxyHost")).toBe("[::1]");
+		expect(await page.inputValue("#proxyPort")).toBe("");
+
 		// Test scheme-less proxy defaulting to http
 		await page.evaluate((val) => {
 			const el = document.getElementById("proxyTxt");
