@@ -1,6 +1,33 @@
 const {test, expect} = require("@playwright/test");
 const {launchApp} = require("./helpers/electronApp");
 
+test("first launch accepts POSIX system locales", async () => {
+	const {readFileSync} = require("node:fs");
+	const {runInNewContext} = require("node:vm");
+	const storage = new Map();
+	const window = {electronAPI: {ipcRenderer: {
+		invoke: async key => key === "get-system-locale" ? "en-US@POSIX" : {},
+	}}};
+	runInNewContext(readFileSync(require.resolve("../translations/i18n.js"), "utf8"), {
+		window, localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},
+	});
+	const i18n = new window.I18n();
+	await i18n.init();
+	expect(i18n.locale).toBe("en-US");
+	expect(storage.get("locale")).toBe("en-US");
+});
+
+test("startup repairs a saved POSIX locale", async () => {
+	const {app, page} = await launchApp({locale: "en-US@POSIX"});
+	try {
+		expect(await page.evaluate(() => [window.i18n.locale, localStorage.getItem("locale")]))
+			.toEqual(["en-US", "en-US"]);
+		await expect(page.locator("#pasteUrl")).toBeVisible();
+	} finally {
+		await app.close();
+	}
+});
+
 test("changing language refreshes search without restarting pagination", async () => {
 	const {app, page} = await launchApp({locale: "en"});
 	try {

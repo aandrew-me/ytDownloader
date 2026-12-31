@@ -258,52 +258,31 @@ export async function ensureFfmpegLibsLoadable(ffmpegPath) {
 	}
 }
 
-/**
- * Returns full path to the ffmpeg executable.
- * @returns {string}
- */
-export function getFfmpegPath() {
+function ffmpegToolPath(tool) {
 	const isTestMode = Boolean(window.electronAPI && window.electronAPI.isTest);
-	if (isTestMode && (window.__mockYtDlp || window.__mockSpawn || window.__mockFfmpeg)) return "ffmpeg";
+	if (isTestMode && (window.__mockYtDlp || window.__mockSpawn || window.__mockFfmpeg)) return tool;
 
 	const { env, fs, path, os } = window.electronAPI;
-	if (
-		env &&
-		env.YTDOWNLOADER_FFMPEG_PATH &&
-		fs.existsSync(env.YTDOWNLOADER_FFMPEG_PATH)
-	) {
-		return env.YTDOWNLOADER_FFMPEG_PATH;
-	}
-
-	const dir = window.AppBinaries?.ffmpegPath;
-	if (!dir) return "";
 	const ext = os.platform() === "win32" ? ".exe" : "";
-	return path.join(dir, "ffmpeg" + ext);
+	const override = env?.YTDOWNLOADER_FFMPEG_PATH;
+	let dir = window.AppBinaries?.ffmpegPath;
+	if (override && fs.existsSync(override)) {
+		if (fs.existsSync(path.join(override, "ffmpeg" + ext))) {
+			dir = override;
+		} else {
+			if (tool === "ffmpeg") return override;
+			dir = path.dirname(override);
+		}
+	}
+	return dir ? path.join(dir, tool + ext) : "";
 }
 
-/**
- * Returns full path to the ffprobe executable.
- * @returns {string}
- */
+export function getFfmpegPath() {
+	return ffmpegToolPath("ffmpeg");
+}
+
 export function getFfprobePath() {
-	const isTestMode = Boolean(window.electronAPI && window.electronAPI.isTest);
-	if (isTestMode && (window.__mockYtDlp || window.__mockSpawn || window.__mockFfmpeg)) return "ffprobe";
-
-	const { env, fs, path, os } = window.electronAPI;
-	if (
-		env &&
-		env.YTDOWNLOADER_FFMPEG_PATH &&
-		fs.existsSync(env.YTDOWNLOADER_FFMPEG_PATH)
-	) {
-		const dir = path.dirname(env.YTDOWNLOADER_FFMPEG_PATH);
-		const ext = os.platform() === "win32" ? ".exe" : "";
-		return path.join(dir, "ffprobe" + ext);
-	}
-
-	const dir = window.AppBinaries?.ffmpegPath;
-	if (!dir) return "";
-	const ext = os.platform() === "win32" ? ".exe" : "";
-	return path.join(dir, "ffprobe" + ext);
+	return ffmpegToolPath("ffprobe");
 }
 
 /**

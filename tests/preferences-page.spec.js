@@ -166,6 +166,11 @@ test.describe("Preferences Page Tests", () => {
 		await page.fill("#concurrentFragments", "100");
 		const clampedFragments = await page.evaluate(() => localStorage.getItem("concurrentFragments"));
 		expect(clampedFragments).toBe("16");
+		await page.locator("#concurrentFragments").blur();
+		expect.soft(await page.inputValue("#concurrentFragments")).toBe("16");
+		await page.fill("#maxDownloads", "0");
+		await page.locator("#maxDownloads").blur();
+		expect(await page.inputValue("#maxDownloads")).toBe("1");
 
 		await page.evaluate(() => {
 			const cb = document.getElementById("closeToTray");
@@ -524,12 +529,15 @@ test.describe("Preferences Page Tests", () => {
 
 test("hardware acceleration defaults on and changes only after restarting", async () => {
 	let userDataDir;
+	let accelerationAvailable;
 	for (const [index, enabled] of [true, false, true].entries()) {
 		const { app, page } = await launchApp({}, undefined, null, { userDataDir, testAcceleration: true });
 		try {
 			userDataDir ??= await app.evaluate(({ app }) => app.getPath("userData"));
 			const isAccelerated = () => app.evaluate(({ app }) => app.isHardwareAccelerationEnabled());
-			expect(await isAccelerated()).toBe(enabled);
+			// A virtual display may have no usable GPU even with the preference on.
+			accelerationAvailable ??= process.platform !== "linux" || await isAccelerated();
+			expect(await isAccelerated()).toBe(enabled && accelerationAvailable);
 			await page.click("#preferenceWin");
 			const toggle = page.locator("#hardwareAcceleration");
 			await expect(toggle).toBeEnabled();
@@ -538,7 +546,7 @@ test("hardware acceleration defaults on and changes only after restarting", asyn
 			await toggle.click();
 			await expect(toggle).toBeEnabled();
 			await expect(toggle).toBeChecked({ checked: !enabled });
-			expect(await isAccelerated()).toBe(enabled);
+			expect(await isAccelerated()).toBe(enabled && accelerationAvailable);
 		} finally {
 			await app.close();
 		}
