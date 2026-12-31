@@ -85,7 +85,7 @@ Run `npm run test:packaged` with native Node 24, project dependencies and one tr
 
 | Host | Build command | Test prerequisites |
 | --- | --- | --- |
-| Windows x64 | `npm run dist -- --win zip --publish=never` | yt-dlp on PATH, tar.exe |
+| Windows x64 | `npm run dist -- --win zip --publish=never` | yt-dlp on PATH, Windows PowerShell (Expand-Archive) |
 | macOS Apple Silicon | `npm run dist -- --mac zip --arm64 --publish=never` | Homebrew yt-dlp, lipo, ditto |
 | Linux x64 or ARM64 | `npm run dist -- --linux zip --publish=never` | yt-dlp on PATH, unzip, readelf, a display or `xvfb-run -a npm run test:packaged` |
 
