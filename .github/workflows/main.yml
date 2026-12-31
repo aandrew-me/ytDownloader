@@ -8,8 +8,19 @@ permissions:
     contents: read
 
 jobs:
+    validate_release_ref:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Require main or release branch
+              run: |
+                  case "$GITHUB_REF" in
+                      refs/heads/main|refs/heads/release) ;;
+                      *) echo "::error::Build and Release is only available on main or release. Use Test Packages for other refs."; exit 1 ;;
+                  esac
+
     # The reusable workflow succeeds only when all four native ZIP smoke tests pass.
     check_package:
+        needs: validate_release_ref
         uses: ./.github/workflows/packages.yml
         with:
             release: false
@@ -28,8 +39,22 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   tag="v$(node -p "require('./package.json').version")"
-                  if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
-                      test "$draft" = true || { echo "$tag is already published"; exit 1; }
+                  # An existing tag takes precedence over --target; annotated tags
+                  # must be checked against their peeled commit.
+                  tag_refs=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
+                  tag_sha=$(printf '%s\n' "$tag_refs" | awk -v ref="refs/tags/$tag" '$2 == ref {direct=$1} $2 == ref "^{}" {peeled=$1} END {print peeled != "" ? peeled : direct}')
+                  if [ -n "$tag_sha" ] && [ "$tag_sha" != "$GITHUB_SHA" ]; then
+                      echo "::error::$tag already points to $tag_sha, not tested commit $GITHUB_SHA"
+                      exit 1
+                  fi
+
+                  if draft=$(gh release view "$tag" --json isDraft,targetCommitish); then
+                      test "$(jq -r '.isDraft' <<< "$draft")" = true || { echo "$tag is already published"; exit 1; }
+                      target=$(jq -r '.targetCommitish' <<< "$draft")
+                      if [ "$target" != "$GITHUB_SHA" ]; then
+                          echo "::error::Existing draft $tag targets $target, not tested commit $GITHUB_SHA. Resolve the draft target before retrying."
+                          exit 1
+                      fi
                   else
                       gh release create "$tag" --target "$GITHUB_SHA" --draft --title "$tag" --notes "Automated build artifacts."
                   fi
