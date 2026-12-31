@@ -1040,8 +1040,9 @@ const playlistDownloader = {
 				...(concurrentFragments > 1
 					? ["--concurrent-fragments", String(concurrentFragments)]
 					: []),
-				"--ffmpeg-location",
-				this.state.ffmpegPath,
+				...(this.state.ffmpegPath
+					? ["--ffmpeg-location", this.state.ffmpegPath]
+					: []),
 				...(this.state.jsRuntimePath
 					? ["--no-js-runtimes", "--js-runtime", this.state.jsRuntimePath]
 					: []),
@@ -1235,8 +1236,9 @@ const playlistDownloader = {
 				? ["--concurrent-fragments", String(concurrentFragments)]
 				: []),
 
-			"--ffmpeg-location",
-			this.state.ffmpegPath,
+			...(this.state.ffmpegPath
+				? ["--ffmpeg-location", this.state.ffmpegPath]
+				: []),
 
 			...(this.state.jsRuntimePath
 				? ["--no-js-runtimes", "--js-runtime", this.state.jsRuntimePath]

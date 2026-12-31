@@ -2634,8 +2634,9 @@ class YtDownloaderApp {
 
 			...(proxy ? ["--proxy", proxy] : []),
 
-			"--ffmpeg-location",
-			this.state.ffmpegPath,
+			...(this.state.ffmpegPath
+				? ["--ffmpeg-location", this.state.ffmpegPath]
+				: []),
 
 			...(this.state.jsRuntimePath
 				? ["--no-js-runtimes", "--js-runtime", this.state.jsRuntimePath]
