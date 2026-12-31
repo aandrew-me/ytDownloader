@@ -8,8 +8,14 @@ permissions:
     contents: read
 
 jobs:
+    # The reusable workflow succeeds only when all four native ZIP smoke tests pass.
+    check_package:
+        uses: ./.github/workflows/packages.yml
+        with:
+            release: false
+
     create_draft:
-        if: github.event_name == 'push'
+        needs: check_package
         permissions:
             contents: write
         runs-on: ubuntu-latest
@@ -25,7 +31,7 @@ jobs:
                   if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
                       test "$draft" = true || { echo "$tag is already published"; exit 1; }
                   else
-                      gh release create "$tag" --draft --title "$tag" --notes "Automated build artifacts."
+                      gh release create "$tag" --target "$GITHUB_SHA" --draft --title "$tag" --notes "Automated build artifacts."
                   fi
 
     build_and_release:
@@ -37,7 +43,3 @@ jobs:
             release: true
         secrets:
             SNAPCRAFT_TOKEN: ${{ secrets.SNAPCRAFT_TOKEN }}
-
-    check_package:
-        if: github.event_name == 'workflow_dispatch'
-        uses: ./.github/workflows/packages.yml
