@@ -41,28 +41,33 @@
   
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/01-download.webp</image>
-      <caption>Download page</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/docs/screenshots/download.webp</image>
+      <caption>Choose video quality and an audio track</caption>
     </screenshot>
 
     <screenshot>
-      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/02-playlist.webp</image>
-      <caption>Playlist page</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/docs/screenshots/playlist.webp</image>
+      <caption>Select individual videos from a playlist</caption>
     </screenshot>
 
     <screenshot>
-      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/03-search.webp</image>
-      <caption>Search page</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/docs/screenshots/search.webp</image>
+      <caption>Search YouTube and filter results by duration</caption>
     </screenshot>
 
     <screenshot>
-      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/04-compressor.webp</image>
-      <caption>Video compressor</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/docs/screenshots/compressor.webp</image>
+      <caption>Compress multiple videos at once</caption>
     </screenshot>
 
     <screenshot>
-      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/flatpak/screenshots/05-preferences.webp</image>
-      <caption>Preferences</caption>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/docs/screenshots/formats.webp</image>
+      <caption>Compare resolutions, codecs and file sizes</caption>
+    </screenshot>
+
+    <screenshot>
+      <image>https://raw.githubusercontent.com/aandrew-me/ytDownloader/refs/heads/main/docs/screenshots/preferences.webp</image>
+      <caption>Customize downloads and interface settings</caption>
     </screenshot>
   </screenshots>
 
