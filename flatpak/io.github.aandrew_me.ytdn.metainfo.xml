@@ -67,6 +67,40 @@
   </screenshots>
 
   <releases>
+    <release version="5.0.0" date="2027-01-01">
+      <description>
+        <p>New features</p>
+        <ul>
+          <li>Added a Subscriptions page to automatically download new uploads from channels and playlists</li>
+          <li>Added a built-in browser that detects media and can save it during playback</li>
+          <li>Added support for using cookies from the built-in browser</li>
+          <li>Added GIF as a video output format</li>
+          <li>Added an option to disable hardware acceleration</li>
+          <li>Added a Portuguese (Portugal) translation</li>
+        </ul>
+        <p>Improvements</p>
+        <ul>
+          <li>Improved the Downloads, History, Compressor, Search and Preferences pages</li>
+          <li>Updated the sidebar design and app typography</li>
+          <li>Reduced memory usage</li>
+          <li>Improved error messages for failed downloads</li>
+          <li>Added thumbnail embedding support for more formats and on macOS</li>
+          <li>Improved cookie settings and added encryption for imported cookies</li>
+          <li>Improved handling of URLs, filenames and proxy settings</li>
+          <li>Updated the yt-dlp wrapper and improved handling of external configuration files</li>
+          <li>Added automated testing of packaged builds before release</li>
+        </ul>
+        <p>Bug fixes</p>
+        <ul>
+          <li>Fixed FFmpeg path handling and validation of custom yt-dlp binaries</li>
+          <li>Fixed playlist selection, cancellation and retry issues</li>
+          <li>Fixed proxy parsing issues with special characters and IPv6 addresses</li>
+          <li>Fixed system language detection and incorrect translations</li>
+          <li>Minor improvements and fixes</li>
+        </ul>
+      </description>
+    </release>
+
     <release version="4.3.0" date="2026-12-13">
       <description>
         <p>Improved app starting speed and memory usage</p>
