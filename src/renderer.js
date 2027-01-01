@@ -2672,6 +2672,15 @@ class YtDownloaderApp {
 						"--recode-video",
 						"mp4",
 					];
+				} else if (presetFormat === "gif") {
+					formatArgs = [
+						"-f",
+						`bestvideo[height<=${presetQuality}]${codecFilter}/best[height<=${presetQuality}]/best`,
+						"--recode-video",
+						"gif",
+						"--postprocessor-args",
+						"VideoConvertor:-an",
+					];
 				} else if (presetFormat === "webm") {
 					formatArgs = [
 						"-f",
@@ -2846,6 +2855,12 @@ class YtDownloaderApp {
 					"--postprocessor-args",
 					`Metadata+ffmpeg_o:${compatCodecArgs}`,
 				);
+			} else if (targetFormat === "gif") {
+				ext = "gif";
+				// GIF is not a valid merge container and has no audio track,
+				// so recode only and drop the audio during conversion.
+				downloadArgs.push("--recode-video", "gif");
+				downloadArgs.push("--postprocessor-args", "VideoConvertor:-an");
 			} else if (targetFormat && targetFormat !== "auto") {
 				ext = targetFormat;
 				downloadArgs.push("--recode-video", targetFormat);
