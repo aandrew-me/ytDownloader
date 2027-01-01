@@ -121,40 +121,6 @@ async function verifyDownloadedFile(output, directory) {
 	return { filePath, fileSize: file.size };
 }
 
-function formatCommandForLog(ytDlpPath, args) {
-	// Logs can be copied into bug reports. Keep credentials out of the display copy.
-	const displayArgs = [...args];
-	const url = new URL(displayArgs.at(-1));
-	url.username = "";
-	url.password = "";
-	url.hash = "";
-
-	const isYouTube = isYouTubeHost(url.hostname);
-	const redactedParams = new URLSearchParams();
-
-	for (const [key, value] of url.searchParams) {
-		const keepValue = isYouTube && (key === "v" || key === "list");
-		redactedParams.append(key, keepValue ? value : "REDACTED");
-	}
-
-	url.search = redactedParams.toString();
-	displayArgs[displayArgs.length - 1] = url.href;
-
-	for (const flag of ["--proxy", "--cookies"]) {
-		const index = displayArgs.indexOf(flag);
-
-		if (index !== -1 && displayArgs[index + 1]) displayArgs[index + 1] = "[redacted]";
-	}
-
-	return [ytDlpPath, ...displayArgs].map((arg) => {
-		const value = String(arg);
-
-		if (!value || /[\s"]/.test(value)) return `"${value.replaceAll('"', '\\"')}"`;
-
-		return value;
-	}).join(" ");
-}
-
 function createSubscriptionDownloads({ userData, resolveProxy, addToHistory, browserCookies }) {
 	let settings;
 
@@ -163,7 +129,7 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory, bro
 
 		signal.throwIfAborted();
 
-		const { runner, ytDlpPath, ffmpegPath, jsRuntimePath, cookieSource, browser, proxyMode, proxy } = settings;
+		const { runner, ffmpegPath, jsRuntimePath, cookieSource, browser, proxyMode, proxy } = settings;
 		const effectiveProxy = proxyMode === "system" ? await resolveProxy(url) : proxy;
 		const args = ["--ignore-config"];
 
@@ -182,7 +148,6 @@ function createSubscriptionDownloads({ userData, resolveProxy, addToHistory, bro
 
 		args.push(...commandArgs, "--", url);
 		const executionSignal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
-		console.log("[Subscriptions] Command:", formatCommandForLog(ytDlpPath, args));
 
 		const execute = async command => {
 			const file = ["file", "builtin"].includes(cookieSource) ? await browserCookies.exportCookies(url, cookieSource) : null;

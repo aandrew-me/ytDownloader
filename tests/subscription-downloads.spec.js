@@ -154,7 +154,7 @@ test("the subscription worker lists mixed collections and downloads the returned
 	}
 });
 
-test("a failed subscription check logs the command without exposing credentials", async () => {
+test("a failed subscription check keeps the command out of the main process log", async () => {
 	const originalExecPromise = YTDlpWrap.prototype.execPromise;
 	const originalLog = console.log;
 	const messages = [];
@@ -174,19 +174,7 @@ test("a failed subscription check logs the command without exposing credentials"
 		await expect(worker.listEntries(sourceUrl, new AbortController().signal)).rejects.toThrow("checkFailed");
 		expect(executedArgs).toContain(proxy);
 		expect(executedArgs.at(-1)).toBe(sourceUrl);
-		expect(messages).toHaveLength(1);
-		expect(messages[0]).toContain('"test tools/yt-dlp" --ignore-config');
-		expect(messages[0]).toContain("--dump-single-json");
-		expect(messages[0]).toContain("https://videos.example/channel");
-		expect(messages[0]).not.toContain("source-user");
-		expect(messages[0]).not.toContain("source-password");
-		expect(messages[0]).not.toContain("private-token");
-		expect(messages[0]).not.toContain("private-password");
-
-		const youtubeUrl = "https://www.youtube.com/watch?token=first&v=abc&token=second&list=xyz";
-		await expect(worker.listEntries(youtubeUrl, new AbortController().signal)).rejects.toThrow("checkFailed");
-		expect(executedArgs.at(-1)).toBe(youtubeUrl);
-		expect(messages[1]).toContain("?token=REDACTED&v=abc&token=REDACTED&list=xyz");
+		expect(messages).toEqual([]);
 	} finally {
 		console.log = originalLog;
 		YTDlpWrap.prototype.execPromise = originalExecPromise;
@@ -438,15 +426,8 @@ test("the Subscriptions page follows a Vimeo channel and offers missing videos f
 		await expect(removeButton).toBeFocused();
 		expect(await listSubscriptions()).toHaveLength(2);
 
-		await page.locator("#logsWin").click();
-		const commands = page.locator("#logsConsole .log-msg").filter({ hasText: "[Subscriptions] Command:" });
-		const listings = commands.filter({ hasText: "--dump-single-json" });
-		const downloads = commands.filter({ hasText: "--no-playlist" });
-
-		await expect(listings.filter({ hasText: "https://vimeo.com/channels/example" }).first()).toBeVisible();
-		await expect(downloads.filter({ hasText: `https://vimeo.com/${newId}` })).toHaveCount(2);
-		await expect(downloads.filter({ hasText: `https://vimeo.com/${initialId}` })).toHaveCount(2);
-		await expect(downloads.filter({ hasText: "--audio-format mp3" })).toHaveCount(2);
+		const logs = await page.evaluate(() => window.electronAPI.ipcRenderer.invoke("get-main-logs"));
+		expect(logs.map(entry => entry.message).join("\n")).not.toMatch(/\[Subscriptions\] Command:|--dump-single-json|--no-playlist/);
 	} finally {
 		await app.close();
 		await rm(directory, { recursive: true, force: true });
