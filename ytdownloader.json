@@ -3,17 +3,25 @@
 	"version": "5.0.0",
 	"description": "A modern GUI App for downloading Videos and Audios from hundreds of sites",
 	"license": "GPL-3",
-	"url": "https://github.com/aandrew-me/ytDownloader/releases/download/v5.0.0/YTDownloader_Win.zip",
 	"checkver": {
 		"github": "https://github.com/aandrew-me/ytDownloader"
 	},
 	"bin": ["YTDownloader.exe", ["YTDownloader.exe", "ytdownloader"]],
 	"shortcuts": [["YTDownloader.exe", "YTDownloader"]],
-	"architecture": ["x64"],
+	"architecture": {
+		"64bit": {
+			"url": "https://github.com/aandrew-me/ytDownloader/releases/download/v5.0.0/YTDownloader_Win.zip",
+			"hash": "2cb0b225981336817536c37bb6e52a2fccaef11fb520f7e1af8cfc6601f3b4f7"
+		}
+	},
 	"autoupdate": {
-		"url": "https://github.com/aandrew-me/ytDownloader/releases/download/v$version/YTDownloader_Win.zip",
-		"hash": {
-			"url": "$url.sha256"
+		"architecture": {
+			"64bit": {
+				"url": "https://github.com/aandrew-me/ytDownloader/releases/download/v$version/YTDownloader_Win.zip",
+				"hash": {
+					"mode": "github"
+				}
+			}
 		}
 	}
 }
