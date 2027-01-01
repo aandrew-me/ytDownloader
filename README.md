@@ -41,8 +41,10 @@ A free, open-source GUI video and audio downloader for Windows, macOS, and Linux
 ## Features 🚀
 
 - **Video and audio downloads** from hundreds of sites, including YouTube, Facebook, Instagram, TikTok, and X/Twitter.
-- **Format and quality selection** with codec preferences, audio extraction, and a compatibility mode for widely supported formats.
+- **Format and quality selection** with codec preferences, audio extraction, GIF output, and a compatibility mode for widely supported formats.
 - **Batch and playlist downloads** - paste multiple links, download a playlist range, or select individual playlist items.
+- **Subscriptions** to automatically check channels and playlists for new uploads, with per-subscription formats and intervals, plus backup and import.
+- **Built-in browser** to browse sites and sign in, then download the current page or save its playback using the site's cookies.
 - **In-app YouTube search** to find videos without opening a browser.
 - **Time ranges, chapter downloads, and subtitles**, including downloading subtitles separately.
 - **Batch media compression** with hardware acceleration, quality presets, target file sizes or size percentages, and audio extraction from video.
