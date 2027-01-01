@@ -775,6 +775,7 @@ const playlistDownloader = {
 						<option value="mp4" ${entry.format === "mp4" ? "selected" : ""}>MP4</option>
 						<option value="mkv" ${entry.format === "mkv" ? "selected" : ""}>MKV</option>
 						<option value="webm" ${entry.format === "webm" ? "selected" : ""}>WebM</option>
+						<option value="gif" ${entry.format === "gif" ? "selected" : ""}>GIF</option>
 					</select>
 
 					<select class="select-compact selective-audio-ext-select" id="sel_aext_${index}" style="${!isVideo ? "" : "display: none;"}">
@@ -1004,7 +1005,11 @@ const playlistDownloader = {
 					];
 				}
 
-				if (entry.format !== "auto") {
+				if (entry.format === "gif") {
+					// GIF is not a valid merge container and has no audio track,
+					// so recode only and drop the audio during conversion.
+					formatArgs.push("--recode-video", "gif", "--postprocessor-args", "VideoConvertor:-an");
+				} else if (entry.format !== "auto") {
 					formatArgs.push("--merge-output-format", entry.format, "--recode-video", entry.format);
 				}
 			} else {
