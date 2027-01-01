@@ -628,6 +628,35 @@ test.describe("Main Page Download Tests", () => {
 		expect(downloadCmd).toContain("--merge-output-format");
 	});
 
+	test("video download with gif output format recodes without a merge container", async () => {
+		const testUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+		await page.evaluate((url) => {
+			window.electronAPI.clipboard.writeText(url);
+		}, testUrl);
+
+		await page.click("#pasteUrl");
+		await waitForInfoPanel(page);
+
+		await triggerClick(page, "advancedVideoToggle");
+		await page.selectOption("#homeOutputFormatSelect", "gif");
+		await clearExecutedCommands(page);
+		await triggerClick(page, "videoDownload");
+
+		await page.waitForFunction(() => {
+			const cmds = window.__executedCommands || [];
+			return cmds.some((cmd) => cmd.includes("-f"));
+		});
+
+		const commands = await getExecutedCommands(page);
+		const downloadCmd = commands.find((cmd) => cmd.includes("-f"));
+		expect(downloadCmd).toBeDefined();
+		expect(downloadCmd[downloadCmd.indexOf("--recode-video") + 1]).toBe("gif");
+		// yt-dlp rejects gif as a merge container, and GIF has no audio track.
+		expect(downloadCmd).not.toContain("--merge-output-format");
+		expect(downloadCmd).toContain("VideoConvertor:-an");
+	});
+
 	for (const event of ["close", "error"]) {
 		test(`artwork recovery still falls back to the live URL on info JSON ${event}`, async () => {
 			const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
