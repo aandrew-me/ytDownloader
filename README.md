@@ -54,15 +54,15 @@ A free, open-source GUI video and audio downloader for Windows, macOS, and Linux
 
 ## Screenshots
 
-<img src="https://github.com/user-attachments/assets/1a8fb163-0736-4dd5-8788-30ebd33cf4c5" alt="Main download window with format and quality selection" />
+<img src="./docs/screenshots/download.webp" alt="ytDownloader v5 showing video quality, audio track and estimated download size" />
 
 <details>
 <summary>More screenshots</summary>
-<img src="https://github.com/user-attachments/assets/fb6abaea-3122-4243-953a-fd5a3c6c3cf7" alt="Playlist download selection" />
-<img src="https://github.com/user-attachments/assets/3abc14ed-ddec-4a57-abaa-90d5439fa4a4" alt="Batch media compressor" />
-<img src="https://github.com/user-attachments/assets/07f9c422-72b8-4d08-8d02-d8fb2666b1a9" alt="In-app YouTube search" />
-<img src="https://github.com/user-attachments/assets/accc43cc-b4f1-4ec0-a223-4c701a400551" alt="Available formats list" />
-<img src="https://github.com/user-attachments/assets/5ab0e515-ec35-4771-8882-a5a03fc4abe9" alt="Settings window" />
+<img src="./docs/screenshots/playlist.webp" alt="Selecting individual videos and their formats from a playlist" />
+<img src="./docs/screenshots/compressor.webp" alt="Three videos queued for compression with the Balanced preset" />
+<img src="./docs/screenshots/search.webp" alt="YouTube search results for cinematic travel films" />
+<img src="./docs/screenshots/formats.webp" alt="Video quality options from 360p to 2160p with codecs and file sizes" />
+<img src="./docs/screenshots/preferences.webp" alt="General preferences for downloads, language and interface zoom" />
 </details>
 
 ## Installation
