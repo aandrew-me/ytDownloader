@@ -75,7 +75,7 @@ A free, open-source GUI video and audio downloader for Windows, macOS, and Linux
 
 - **Installer (`exe` / `msi`)**
 
-  Download [YTDownloader_Win.exe](https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win.exe) or [YTDownloader_Win.msi](https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win.msi). The `exe` lets you choose a custom install location; the `msi` does not ask for one. For Windows on ARM, use [YTDownloader_Win_arm64.exe](https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win_arm64.exe).
+  Download [YTDownloader_Win.exe](https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win.exe) or [YTDownloader_Win.msi](https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win.msi). The `exe` lets you choose a custom install location; the `msi` does not ask for one. Native Windows ARM64 installers are currently not provided.
 
   > **Note:** Windows Defender may show a popup saying **Windows Protected Your PC**. Click **More info**, then **Run anyway**.
 
